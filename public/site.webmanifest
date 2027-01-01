@@ -1,0 +1,24 @@
+{
+  "name": "JagaSaku – Pengatur Uang Anak Kos",
+  "short_name": "JagaSaku",
+  "description": "Aplikasi pengatur keuangan bulanan anak kos & mahasiswa: bagi jatah kiriman, pantau tagihan, catat pengeluaran, patungan, dan celengan target.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDFCF8",
+  "theme_color": "#FFE66D",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

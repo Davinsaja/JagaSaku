@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #fdfcf8;
+    color: #1a1a1a;
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: #fdfcf8;
+    color: #1a1a1a;
+    overflow-x: clip;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@layer utilities {
+  /* Consistent Neo-Brutalist utilities across all pages */
+  .brutal-border {
+    border: 2px solid #1a1a1a;
+  }
+  .brutal-shadow {
+    box-shadow: 4px 4px 0px #1a1a1a;
+  }
+  .brutal-shadow-sm {
+    box-shadow: 2px 2px 0px #1a1a1a;
+  }
+
+  /* Lightweight CSS-only entry animations (replaces heavy motion library) */
+  .animate-fade-in {
+    animation: fadeIn 0.16s ease-out both;
+  }
+  .animate-pop-in {
+    animation: popIn 0.18s ease-out both;
+  }
+  .animate-slide-up {
+    animation: slideUp 0.22s ease-out both;
+  }
+
+  /* Flat Neo-Brutalist Survival accent */
+  .survival-card-accent {
+    border-color: #dc2626;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-pop-in,
+  .animate-slide-up {
+    animation: none;
+  }
+}

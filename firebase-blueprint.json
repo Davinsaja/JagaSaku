@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User profile, configuration, and setup preferences.",
+      "type": "object",
+      "properties": {
+        "allowanceAmount": { "type": "number", "description": "Total monthly pocket money" },
+        "cycleStartDate": { "type": "number", "description": "Day of the month to start active cycle" },
+        "survivalThreshold": { "type": "number", "description": "Amount below which survival mode activates" },
+        "allocations": {
+          "type": "object",
+          "properties": {
+            "wajib": { "type": "number" },
+            "fleksibel": { "type": "number" },
+            "darurat": { "type": "number" }
+          }
+        },
+        "allocationAmounts": {
+          "type": "object",
+          "description": "Optional Rupiah allocation amounts per bucket"
+        },
+        "allocationDetail": {
+          "type": "object",
+          "description": "Optional itemized calculator inputs for essential and emergency allocations"
+        },
+        "current_balance": { "type": "number", "description": "Cached active cycle balance" },
+        "isConfigured": { "type": "boolean" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["allowanceAmount", "cycleStartDate", "survivalThreshold", "allocations", "isConfigured", "userId"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A transaction entry in active cycle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "description": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["wajib", "fleksibel", "darurat", "pemasukan"] },
+        "tag": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "amount", "description", "category", "date", "userId"]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "A monthly or 30-day recurring bill",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "number" },
+        "billingCycle": { "type": "string", "enum": ["monthly", "every30days"] },
+        "anchorDate": { "type": "string", "maxLength": 20 },
+        "isPaid": { "type": "boolean" },
+        "lastPaidMonth": { "type": "string", "maxLength": 20 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "name", "amount", "dueDate", "isPaid", "userId"]
+    },
+    "SplitSession": {
+      "title": "SplitSession",
+      "description": "A split bill event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 100 },
+        "totalAmount": { "type": "number" },
+        "date": { "type": "string", "maxLength": 40 },
+        "members": { "type": "array" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "title", "totalAmount", "date", "members", "userId"]
+    },
+    "SavingsTarget": {
+      "title": "SavingsTarget",
+      "description": "A savings target/dream bucket",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 100 },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "title", "targetAmount", "currentAmount", "dueDate", "userId"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "An agenda calendar event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "enum": ["reminder", "target", "info"] },
+        "amount": { "type": "number" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "title", "date", "type", "userId"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "UserSettings",
+      "description": "Root location of user's personal configuration"
+    },
+    "users/{userId}/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Subcollection of transactions logged by the user"
+    },
+    "users/{userId}/bills/{billId}": {
+      "schema": "Bill",
+      "description": "Subcollection of monthly bills registered by the user"
+    },
+    "users/{userId}/splitSessions/{splitSessionId}": {
+      "schema": "SplitSession",
+      "description": "Subcollection of split bills stored by the user"
+    },
+    "users/{userId}/savingsTargets/{savingsTargetId}": {
+      "schema": "SavingsTarget",
+      "description": "Subcollection of user savings targets"
+    },
+    "users/{userId}/calendarEvents/{calendarEventId}": {
+      "schema": "CalendarEvent",
+      "description": "Subcollection of user calendar items/reminders"
+    }
+  }
+}

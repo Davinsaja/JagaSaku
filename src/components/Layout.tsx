@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
-import { cn } from '../lib/utils';
+import { cn, formatIDR } from '../lib/utils';
 import { useStore } from '../store';
 import { getUnpaidBills, getUrgentBills } from '../lib/billUtils';
+import { calculateCycleSummary, evaluateSurvivalStatus } from '../lib/cycleUtils';
 import {
   Home,
   ReceiptText,
@@ -17,6 +18,7 @@ import {
   HelpCircle,
   BellRing,
   Search,
+  Flame,
 } from 'lucide-react';
 import {
   GlobalSearchModal,
@@ -79,10 +81,42 @@ const routeTitles: Record<string, string> = {
 export function Layout() {
   const location = useLocation();
   const { state } = useStore();
+  const isDashboardPage = location.pathname === '/dashboard';
   const isBillsPage = location.pathname === '/tagihan';
+  const isSettingsPage = location.pathname === '/pengaturan';
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [dismissBillNotice, setDismissBillNotice] = useState(false);
+  const [dismissSurvivalNotice, setDismissSurvivalNotice] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+  const cycleSummary = useMemo(
+    () =>
+      calculateCycleSummary(
+        state.settings.allowanceAmount,
+        state.transactions,
+        state.settings.cycleStartDate
+      ),
+    [state.settings.allowanceAmount, state.transactions, state.settings.cycleStartDate]
+  );
+
+  const survivalStatus = useMemo(
+    () =>
+      evaluateSurvivalStatus({
+        allowanceAmount: cycleSummary.allowanceAmount,
+        totalIncome: cycleSummary.totalIncome,
+        totalSpent: cycleSummary.totalSpent,
+        remaining: cycleSummary.remaining,
+        survivalThreshold: state.settings.survivalThreshold,
+      }),
+    [
+      cycleSummary.allowanceAmount,
+      cycleSummary.totalIncome,
+      cycleSummary.totalSpent,
+      cycleSummary.remaining,
+      state.settings.survivalThreshold,
+    ]
+  );
 
   const urgentBills = useMemo(() => getUrgentBills(state.bills), [state.bills]);
   const urgentCount = urgentBills.length;
@@ -93,6 +127,10 @@ export function Layout() {
     setDismissBillNotice(false);
   }, [unpaidCount]);
 
+  useEffect(() => {
+    setDismissSurvivalNotice(false);
+  }, [survivalStatus.isAlertMode, survivalStatus.isDeficit, state.settings.survivalThreshold]);
+
   const currentPageTitle =
     routeTitles[location.pathname] ||
     (location.pathname.startsWith('/patungan/') ? 'Detail Patungan' : 'JagaSaku');
@@ -101,10 +139,102 @@ export function Layout() {
   useEffect(() => {
     setShowMobileMenu(false);
     setIsSearchOpen(false);
+    setIsKeyboardOpen(false);
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [location.pathname, location.search]);
+
+  // Hide mobile bottom nav while typing / soft keyboard is open so it never rides up above the keyboard
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const TYPING_TYPES = new Set(['text', 'number', 'tel', 'email', 'password', 'search', 'url']);
+    const isTypingElement = (el: EventTarget | Element | null): boolean => {
+      if (!el || !(el instanceof HTMLElement)) return false;
+      if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
+      if (el instanceof HTMLInputElement) {
+        return !el.readOnly && !el.disabled && TYPING_TYPES.has((el.type || 'text').toLowerCase());
+      }
+      return el.isContentEditable;
+    };
+
+    const getViewportHeight = () => window.visualViewport?.height ?? window.innerHeight;
+
+    let baselineHeight = getViewportHeight();
+    let lastWidth = window.innerWidth;
+    let wasViewportShrunk = false;
+    let blurTimeout: number | undefined;
+
+    const clearBlurTimer = () => {
+      if (blurTimeout !== undefined) {
+        window.clearTimeout(blurTimeout);
+        blurTimeout = undefined;
+      }
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (window.innerWidth >= 768) return;
+      if (isTypingElement(e.target)) {
+        clearBlurTimer();
+        setIsKeyboardOpen(true);
+      }
+    };
+
+    const onFocusOut = () => {
+      clearBlurTimer();
+      blurTimeout = window.setTimeout(() => {
+        if (!isTypingElement(document.activeElement) && !wasViewportShrunk) {
+          setIsKeyboardOpen(false);
+        }
+      }, 140);
+    };
+
+    const onViewportResize = () => {
+      if (window.innerWidth >= 768) {
+        wasViewportShrunk = false;
+        setIsKeyboardOpen(false);
+        return;
+      }
+
+      if (Math.abs(window.innerWidth - lastWidth) > 80) {
+        lastWidth = window.innerWidth;
+        baselineHeight = getViewportHeight();
+        wasViewportShrunk = false;
+        if (!isTypingElement(document.activeElement)) {
+          setIsKeyboardOpen(false);
+        }
+        return;
+      }
+
+      const currentHeight = getViewportHeight();
+      if (currentHeight > baselineHeight) {
+        baselineHeight = currentHeight;
+      }
+
+      const shrunkBy = baselineHeight - currentHeight;
+      if (shrunkBy > 130) {
+        wasViewportShrunk = true;
+        setIsKeyboardOpen(true);
+      } else if (wasViewportShrunk && shrunkBy < 80) {
+        wasViewportShrunk = false;
+        setIsKeyboardOpen(false);
+      }
+    };
+
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', onFocusOut, true);
+    window.addEventListener('resize', onViewportResize);
+    window.visualViewport?.addEventListener('resize', onViewportResize);
+
+    return () => {
+      clearBlurTimer();
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('focusout', onFocusOut, true);
+      window.removeEventListener('resize', onViewportResize);
+      window.visualViewport?.removeEventListener('resize', onViewportResize);
+    };
+  }, []);
 
   // Global Ctrl+K / Cmd+K shortcut to open/toggle Global Search
   useEffect(() => {
@@ -136,11 +266,21 @@ export function Layout() {
         <div className="flex items-center gap-2 min-w-0">
           <NavLink
             to="/dashboard"
-            className="text-xs font-display font-bold tracking-tight px-2.5 py-1 brutal-border bg-[#FFE66D] text-[#1A1A1A] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
-            JagaSaku
+            <img
+              src="/favicon.svg?v=2"
+              alt="Logo JagaSaku"
+              width={32}
+              height={32}
+              className="h-8 w-8 brutal-border bg-white shadow-[2px_2px_0px_#1A1A1A] shrink-0"
+            />
+            <span className="text-sm font-display font-bold tracking-tight text-[#1A1A1A]">
+              JagaSaku
+            </span>
           </NavLink>
-          <span className="text-xs font-bold text-stone-700 leading-tight truncate">
+          <span aria-hidden="true" className="text-stone-300 font-bold">/</span>
+          <span className="text-xs font-bold text-stone-600 leading-tight truncate">
             {currentPageTitle}
           </span>
         </div>
@@ -152,13 +292,22 @@ export function Layout() {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-60 lg:w-64 fixed inset-y-0 left-0 border-r-2 bg-white border-[#1A1A1A] z-40 transition-colors">
         <div className="px-5 py-4 border-b-2 border-[#1A1A1A]">
-          <NavLink to="/dashboard" className="block">
-            <h1 className="text-2xl font-display font-bold tracking-tight text-[#1A1A1A]">
-              JagaSaku
-            </h1>
-            <p className="text-xs text-stone-500 mt-0.5 font-medium">
-              Pengatur Uang Anak Kos
-            </p>
+          <NavLink to="/dashboard" className="flex items-center gap-3">
+            <img
+              src="/favicon.svg?v=2"
+              alt="Logo JagaSaku"
+              width={40}
+              height={40}
+              className="h-10 w-10 brutal-border bg-white shadow-[2px_2px_0px_#1A1A1A] shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="text-xl font-display font-bold tracking-tight text-[#1A1A1A] leading-tight">
+                JagaSaku
+              </h1>
+              <p className="text-[11px] text-stone-500 font-medium truncate">
+                Pengatur Uang Anak Kos
+              </p>
+            </div>
           </NavLink>
         </div>
 
@@ -223,6 +372,39 @@ export function Layout() {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col max-w-7xl w-full mx-auto p-3 sm:p-5 md:p-6 lg:p-8 overflow-x-clip">
+        {survivalStatus.isAlertMode && !isDashboardPage && !dismissSurvivalNotice && (
+          <div
+            role="alert"
+            className="mb-3 sm:mb-3.5 border-2 border-[#1A1A1A] bg-[#DC2626] text-white shadow-[2px_2px_0px_#1A1A1A] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs font-bold"
+          >
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <Flame className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0 text-[#FFE66D]" />
+              <span className="leading-snug tabular-nums">
+                {survivalStatus.isDeficit
+                  ? `Saldo minus ${formatIDR(cycleSummary.remaining)}. Tunda jajan & utamakan kebutuhan pokok.`
+                  : `Mode Survival aktif · Sisa ${formatIDR(cycleSummary.remaining)} (maks ${formatIDR(
+                      cycleSummary.dailySafeBudget
+                    )}/hari).`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to={isSettingsPage ? '/dashboard' : '/pengaturan#survival'}
+                className="underline underline-offset-2 font-bold text-[#FFE66D] hover:text-white whitespace-nowrap"
+              >
+                {isSettingsPage ? 'Beranda' : 'Atur'}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDismissSurvivalNotice(true)}
+                aria-label="Tutup peringatan mode survival"
+                className="p-0.5 hover:opacity-75 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
         {unpaidCount > 0 && !isBillsPage && !dismissBillNotice && (
           <div
             role="alert"
@@ -268,15 +450,19 @@ export function Layout() {
             </div>
           </div>
         )}
-        <div key={location.pathname} className="flex-1 flex flex-col h-full w-full">
+        <div key={location.pathname} className="flex-1 flex flex-col h-full w-full animate-page-enter">
           <Outlet />
         </div>
       </main>
 
-      {/* Mobile Bottom Nav (5 items, >=44px touch targets) */}
+      {/* Mobile Bottom Nav (5 items, >=44px touch targets; hidden while keyboard is open) */}
       <nav
         aria-label="Navigasi bawah"
-        className="md:hidden fixed bottom-0 inset-x-0 border-t-2 bg-white border-[#1A1A1A] z-30 pb-safe transition-colors"
+        aria-hidden={isKeyboardOpen}
+        className={cn(
+          'md:hidden fixed bottom-0 inset-x-0 border-t-2 bg-white border-[#1A1A1A] z-30 pb-safe transition-colors',
+          isKeyboardOpen && 'hidden'
+        )}
       >
         <div className="grid grid-cols-5 items-center h-16">
           {mobileNavItems.map((item) => {
@@ -361,9 +547,18 @@ export function Layout() {
           <div className="absolute bottom-0 inset-x-0 bg-white border-t-4 border-[#1A1A1A] p-5 space-y-4 pb-8 animate-slide-up">
               <div className="w-10 h-1 bg-[#1A1A1A] mx-auto -mt-1" />
               <div className="flex justify-between items-center border-b-2 border-[#1A1A1A] pb-2.5">
-                <span className="font-display font-bold text-sm text-[#1A1A1A]">
-                  Menu JagaSaku
-                </span>
+                <div className="inline-flex items-center gap-2">
+                  <img
+                    src="/favicon.svg?v=2"
+                    alt=""
+                    width={24}
+                    height={24}
+                    className="h-6 w-6 brutal-border bg-white shrink-0"
+                  />
+                  <span className="font-display font-bold text-sm text-[#1A1A1A]">
+                    Menu JagaSaku
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowMobileMenu(false)}

@@ -11,6 +11,7 @@
     background-color: #fdfcf8;
     color: #1a1a1a;
     color-scheme: light;
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
@@ -35,11 +36,33 @@
 @keyframes popIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(6px) scale(0.985);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stepEnter {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
@@ -64,15 +87,21 @@
     box-shadow: 2px 2px 0px #1a1a1a;
   }
 
-  /* Lightweight CSS-only entry animations (replaces heavy motion library) */
+  /* Lightweight CSS-only entry animations (GPU compositor only) */
   .animate-fade-in {
-    animation: fadeIn 0.16s ease-out both;
+    animation: fadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .animate-pop-in {
-    animation: popIn 0.18s ease-out both;
+    animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-page-enter {
+    animation: pageEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-step-enter {
+    animation: stepEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .animate-slide-up {
-    animation: slideUp 0.22s ease-out both;
+    animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   /* Flat Neo-Brutalist Survival accent */
@@ -87,8 +116,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .animate-fade-in,
   .animate-pop-in,
+  .animate-page-enter,
+  .animate-step-enter,
   .animate-slide-up {
     animation: none;
   }

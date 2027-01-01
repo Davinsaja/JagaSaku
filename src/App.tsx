@@ -47,16 +47,15 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
   });
 }
 
-const Landing = lazyWithRetry(() =>
-  import('./pages/Landing').then((m) => ({ default: m.Landing }))
-);
-const Welcome = lazyWithRetry(() =>
-  import('./pages/Welcome').then((m) => ({ default: m.Welcome }))
-);
-const Login = lazyWithRetry(() => import('./pages/Login').then((m) => ({ default: m.Login })));
-const Dashboard = lazyWithRetry(() =>
-  import('./pages/Dashboard').then((m) => ({ default: m.Dashboard }))
-);
+const loadLanding = () => import('./pages/Landing').then((m) => ({ default: m.Landing }));
+const loadWelcome = () => import('./pages/Welcome').then((m) => ({ default: m.Welcome }));
+const loadLogin = () => import('./pages/Login').then((m) => ({ default: m.Login }));
+const loadDashboard = () => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard }));
+
+const Landing = lazyWithRetry(loadLanding);
+const Welcome = lazyWithRetry(loadWelcome);
+const Login = lazyWithRetry(loadLogin);
+const Dashboard = lazyWithRetry(loadDashboard);
 const AddTransaction = lazyWithRetry(() =>
   import('./pages/AddTransaction').then((m) => ({ default: m.AddTransaction }))
 );
@@ -107,8 +106,17 @@ function RouteErrorFallback() {
   return (
     <div className="min-h-dvh bg-[#FDFCF8] text-[#1A1A1A] flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white border-2 border-[#1A1A1A] shadow-[6px_6px_0px_#1A1A1A] p-6 space-y-4">
-        <div className="inline-block bg-[#FFE66D] border-2 border-[#1A1A1A] px-2.5 py-1 text-xs font-display font-bold">
-          JagaSaku
+        <div className="inline-flex items-center gap-2">
+          <img
+            src="/favicon.svg?v=2"
+            alt=""
+            width={28}
+            height={28}
+            className="h-7 w-7 border-2 border-[#1A1A1A] bg-white shadow-[2px_2px_0px_#1A1A1A]"
+          />
+          <span className="text-sm font-display font-bold text-[#1A1A1A]">
+            JagaSaku
+          </span>
         </div>
         <div className="space-y-1.5">
           <h1 className="text-lg font-display font-bold text-[#1A1A1A]">
@@ -143,8 +151,15 @@ function AuthGuard() {
       if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
         window.history.replaceState(null, '', '/');
       }
+      void loadLogin();
+      void loadLanding();
+    } else if (!authLoading && user && !state.isConfigured) {
+      void loadLanding();
+      void loadDashboard();
+    } else if (!authLoading && user) {
+      void loadDashboard();
     }
-  }, [authLoading, user]);
+  }, [authLoading, user, state.isConfigured]);
 
   if (authLoading || isDeletingAccount) {
     return <NeoBrutalLoader message={isDeletingAccount ? 'Menghapus akun...' : 'Memuat...'} />;
@@ -154,13 +169,17 @@ function AuthGuard() {
     if (!showLogin) {
       return (
         <Suspense fallback={<NeoBrutalLoader />}>
-          <Welcome onGetStarted={() => setShowLogin(true)} />
+          <div key="welcome-view" className="animate-page-enter">
+            <Welcome onGetStarted={() => setShowLogin(true)} />
+          </div>
         </Suspense>
       );
     }
     return (
       <Suspense fallback={<NeoBrutalLoader />}>
-        <Login onBack={() => setShowLogin(false)} />
+        <div key="login-view" className="animate-page-enter">
+          <Login onBack={() => setShowLogin(false)} />
+        </div>
       </Suspense>
     );
   }
@@ -168,7 +187,9 @@ function AuthGuard() {
   if (!state.isConfigured) {
     return (
       <Suspense fallback={<NeoBrutalLoader />}>
-        <Landing />
+        <div key="setup-view" className="animate-page-enter">
+          <Landing />
+        </div>
       </Suspense>
     );
   }

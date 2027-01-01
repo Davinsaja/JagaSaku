@@ -275,6 +275,7 @@ export function GlobalSearchModal({
   const { state } = useStore();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsContainerRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches());
 
@@ -508,18 +509,53 @@ export function GlobalSearchModal({
     navigate(path);
   };
 
-  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter' || !trimmedQuery) return;
+  const focusSearchResults = (shouldSaveRecent = true) => {
+    if (shouldSaveRecent && trimmedQuery) {
+      saveRecentSearch(trimmedQuery);
+    }
+
+    // Dismiss virtual keyboard on mobile so results are clearly visible
+    inputRef.current?.blur();
+
+    const container = resultsContainerRef.current;
+    if (!container) return;
+
+    container.scrollTo({ top: 0, behavior: 'smooth' });
+
+    window.requestAnimationFrame(() => {
+      const firstResult = container.querySelector<HTMLButtonElement>('[data-search-result="true"]');
+      if (firstResult) {
+        firstResult.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        firstResult.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    saveRecentSearch(trimmedQuery);
-    if (matchedMenus.length > 0) {
-      handleNavigate(matchedMenus[0].path);
-    } else if (matchedBills.length > 0) {
-      handleNavigate(`/tagihan?highlight=${encodeURIComponent(matchedBills[0].bill.id)}`);
-    } else if (matchedTransactions.length > 0) {
-      handleNavigate(`/dashboard?highlightTx=${encodeURIComponent(matchedTransactions[0].id)}`);
-    } else if (matchedSavings.length > 0) {
-      handleNavigate(`/celengan?highlight=${encodeURIComponent(matchedSavings[0].id)}`);
+    e.stopPropagation();
+    if (!trimmedQuery) return;
+    focusSearchResults(true);
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!trimmedQuery) return;
+      focusSearchResults(true);
+      return;
+    }
+
+    if (e.key === 'ArrowDown' && trimmedQuery) {
+      const firstResult = resultsContainerRef.current?.querySelector<HTMLButtonElement>(
+        '[data-search-result="true"]'
+      );
+      if (firstResult) {
+        e.preventDefault();
+        firstResult.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        firstResult.focus({ preventScroll: true });
+      }
     }
   };
 
@@ -538,11 +574,13 @@ export function GlobalSearchModal({
       <div className="w-full h-full sm:h-auto sm:max-h-[84dvh] sm:max-w-2xl bg-white sm:border-2 sm:border-[#1A1A1A] sm:shadow-[6px_6px_0px_#1A1A1A] flex flex-col overflow-hidden animate-pop-in">
         {/* Top Search Input Bar */}
         <div className="bg-white border-b-2 border-[#1A1A1A] px-3.5 sm:px-4 py-3 flex items-center gap-2.5 shrink-0">
-          <div className="relative flex-1 min-w-0">
+          <form onSubmit={handleSearchSubmit} role="search" className="relative flex-1 min-w-0">
             <Search className="h-4 w-4 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={inputRef}
               type="text"
+              enterKeyHint="search"
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleInputKeyDown}
@@ -564,7 +602,7 @@ export function GlobalSearchModal({
                 <X className="h-4 w-4" />
               </button>
             )}
-          </div>
+          </form>
           <button
             type="button"
             onClick={onClose}
@@ -577,7 +615,7 @@ export function GlobalSearchModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+        <div ref={resultsContainerRef} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
           {!trimmedQuery ? (
             /* Empty State: Recent Searches + Quick Actions */
             <div className="space-y-5">
@@ -712,8 +750,9 @@ export function GlobalSearchModal({
                       <button
                         key={item.id}
                         type="button"
+                        data-search-result="true"
                         onClick={() => handleNavigate(item.path, true)}
-                        className="w-full min-h-[52px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/35 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
+                        className="w-full min-h-[52px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1A1A] focus-visible:bg-[#FFE66D]/45 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
@@ -757,10 +796,11 @@ export function GlobalSearchModal({
                         <button
                           key={bill.id}
                           type="button"
+                          data-search-result="true"
                           onClick={() =>
                             handleNavigate(`/tagihan?highlight=${encodeURIComponent(bill.id)}`, true)
                           }
-                          className="w-full min-h-[54px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/30 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
+                          className="w-full min-h-[54px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1A1A] focus-visible:bg-[#FFE66D]/45 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
@@ -846,10 +886,11 @@ export function GlobalSearchModal({
                         <button
                           key={tx.id}
                           type="button"
+                          data-search-result="true"
                           onClick={() =>
                             handleNavigate(`/dashboard?highlightTx=${encodeURIComponent(tx.id)}`, true)
                           }
-                          className="w-full min-h-[54px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/30 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
+                          className="w-full min-h-[54px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1A1A] focus-visible:bg-[#FFE66D]/45 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
@@ -932,10 +973,11 @@ export function GlobalSearchModal({
                         <button
                           key={target.id}
                           type="button"
+                          data-search-result="true"
                           onClick={() =>
                             handleNavigate(`/celengan?highlight=${encodeURIComponent(target.id)}`, true)
                           }
-                          className="w-full min-h-[54px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/30 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
+                          className="w-full min-h-[54px] p-2.5 sm:p-3 bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] hover:bg-[#FFE66D]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1A1A] focus-visible:bg-[#FFE66D]/45 active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
@@ -993,7 +1035,7 @@ export function GlobalSearchModal({
         {/* Desktop Keyboard Shortcut Footer */}
         <div className="hidden sm:flex items-center justify-between bg-white border-t-2 border-[#1A1A1A] px-4 py-2 text-[11px] font-semibold text-stone-500 shrink-0">
           <span>Pilih hasil untuk langsung membuka halaman &amp; menyorot data terkait</span>
-          <span>Esc untuk tutup · Ctrl+K</span>
+          <span>Enter ke hasil · Esc untuk tutup · Ctrl+K</span>
         </div>
       </div>
     </div>

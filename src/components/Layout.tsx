@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
 import { cn, formatIDR } from '../lib/utils';
 import { useStore } from '../store';
 import { getUrgentBills } from '../lib/billUtils';
@@ -19,7 +19,13 @@ import {
   BellRing,
   Flame,
   AlertTriangle,
+  Search,
 } from 'lucide-react';
+import {
+  GlobalSearchModal,
+  GlobalSearchProvider,
+  GlobalSearchTrigger,
+} from './GlobalSearchModal';
 
 interface NavItem {
   name: string;
@@ -75,13 +81,12 @@ const routeTitles: Record<string, string> = {
 
 export function Layout() {
   const location = useLocation();
-  const navigate = useNavigate();
   const { state } = useStore();
-  const isSettingsPage = location.pathname === '/pengaturan';
   const isBillsPage = location.pathname === '/tagihan';
   const isDashboardPage = location.pathname === '/dashboard';
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [dismissBillNotice, setDismissBillNotice] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const urgentBills = useMemo(() => getUrgentBills(state.bills), [state.bills]);
   const urgentCount = urgentBills.length;
@@ -116,32 +121,42 @@ export function Layout() {
   // Close mobile menu drawer and scroll back to top whenever route or query changes
   useEffect(() => {
     setShowMobileMenu(false);
+    setIsSearchOpen(false);
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [location.pathname, location.search]);
 
-  const handleSettingsClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (isSettingsPage) {
-      const historyIdx = window.history.state?.idx;
-      if (typeof historyIdx === 'number' && historyIdx > 0) {
-        navigate(-1);
-      } else {
-        navigate('/dashboard', { replace: true });
+  // Global Ctrl+K / Cmd+K shortcut to open/toggle Global Search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowMobileMenu(false);
+        setIsSearchOpen((prev) => !prev);
       }
-    } else {
-      navigate('/pengaturan');
-    }
-  };
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
-    <div
-      className={cn(
-        'min-h-dvh text-[#1A1A1A] font-sans pb-24 md:pb-0 md:pl-60 lg:pl-64 flex flex-col',
-        isAlertMode ? 'bg-[#FFF1F2]' : 'bg-[#FDFCF8]'
-      )}
+    <GlobalSearchProvider
+      value={{
+        openSearch: () => {
+          setShowMobileMenu(false);
+          setIsSearchOpen(true);
+        },
+        closeSearch: () => setIsSearchOpen(false),
+        isSearchOpen,
+      }}
     >
+      <div
+        className={cn(
+          'min-h-dvh text-[#1A1A1A] font-sans pb-24 md:pb-0 md:pl-60 lg:pl-64 flex flex-col',
+          isAlertMode ? 'bg-[#FFF1F2]' : 'bg-[#FDFCF8]'
+        )}
+      >
       {/* Mobile Sticky Header (minimalist, single-line) */}
       <header
         className={cn(
@@ -184,32 +199,8 @@ export function Layout() {
               </span>
             ))}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <NavLink
-            to="/panduan"
-            aria-label="Panduan"
-            title="Panduan"
-            className={({ isActive }) =>
-              cn(
-                'h-10 w-10 flex items-center justify-center brutal-border shadow-[2px_2px_0px_#1A1A1A] transition-colors',
-                isActive ? 'bg-[#FFE66D]' : 'bg-white hover:bg-stone-50'
-              )
-            }
-          >
-            <HelpCircle className="h-4 w-4" />
-          </NavLink>
-          <button
-            type="button"
-            onClick={handleSettingsClick}
-            aria-label="Pengaturan"
-            title="Pengaturan"
-            className={cn(
-              'h-10 w-10 flex items-center justify-center brutal-border shadow-[2px_2px_0px_#1A1A1A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1A1A]',
-              isSettingsPage ? 'bg-[#FFE66D]' : 'bg-white hover:bg-stone-50'
-            )}
-          >
-            <Settings className="h-4 w-4" />
-          </button>
+        <div className="flex items-center shrink-0">
+          <GlobalSearchTrigger />
         </div>
       </header>
 
@@ -234,6 +225,22 @@ export function Layout() {
               Pengatur Uang Anak Kos
             </p>
           </NavLink>
+        </div>
+
+        <div className="px-4 pt-3">
+          <button
+            type="button"
+            onClick={() => setIsSearchOpen(true)}
+            className="w-full h-10 px-3 bg-[#FDFCF8] hover:bg-[#FFE66D]/40 brutal-border shadow-[2px_2px_0px_#1A1A1A] flex items-center justify-between gap-2 text-xs font-bold text-stone-600 hover:text-[#1A1A1A] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 text-[#1A1A1A] shrink-0" />
+              <span className="truncate">Cari cepat...</span>
+            </span>
+            <kbd className="text-[10px] font-bold bg-white border border-[#1A1A1A] px-1.5 py-0.5 text-[#1A1A1A] shrink-0">
+              Ctrl K
+            </kbd>
+          </button>
         </div>
 
         {(isAlertMode || isConfigWarning) && (
@@ -568,6 +575,9 @@ export function Layout() {
           </div>
         </div>
       )}
-    </div>
+
+      <GlobalSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      </div>
+    </GlobalSearchProvider>
   );
 }

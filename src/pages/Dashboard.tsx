@@ -31,9 +31,10 @@ import {
   Flame,
   Loader2,
 } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Transaction } from '../types';
 import { BannerCarousel } from '../components/BannerCarousel';
+import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 
 type ToastState = {
   id: number;
@@ -64,6 +65,35 @@ export function Dashboard() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [deleteTargetTx, setDeleteTargetTx] = useState<Transaction | null>(null);
   const [isDeletingTx, setIsDeletingTx] = useState(false);
+  const [highlightedTxId, setHighlightedTxId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    const targetId = searchParams.get('highlightTx');
+    if (!targetId) return;
+    if (!transactions.some((t) => t.id === targetId)) return;
+
+    setTxFilter('all');
+    setHighlightedTxId(targetId);
+
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(`tx-row-${targetId}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('highlightTx');
+    setSearchParams(nextParams, { replace: true });
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedTxId((curr) => (curr === targetId ? null : curr));
+    }, 4500);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [searchParams, setSearchParams, transactions]);
 
   useEffect(() => {
     if (!deleteTargetTx) return;
@@ -168,6 +198,14 @@ export function Dashboard() {
     if (txFilter === 'expense') return currentTxs.filter((t) => !isIncomeTransaction(t));
     return currentTxs;
   }, [currentTxs, txFilter]);
+
+  const visibleTxs = useMemo(() => {
+    const topSix = filteredTxs.slice(0, 6);
+    if (!highlightedTxId) return topSix;
+    if (topSix.some((t) => t.id === highlightedTxId)) return topSix;
+    const found = transactions.find((t) => t.id === highlightedTxId);
+    return found ? [found, ...topSix] : topSix;
+  }, [filteredTxs, highlightedTxId, transactions]);
 
   const totalsByCategory = useMemo(
     () =>
@@ -310,6 +348,7 @@ export function Dashboard() {
             <HelpCircle className="h-3.5 w-3.5 shrink-0" />
             <span>Panduan</span>
           </Link>
+          <GlobalSearchTrigger size="sm" />
         </div>
       </div>
 
@@ -1023,7 +1062,7 @@ export function Dashboard() {
               ))}
             </div>
 
-            {filteredTxs.length === 0 ? (
+            {visibleTxs.length === 0 ? (
               <div className="text-center py-8 px-2 space-y-1">
                 <p className="text-stone-600 font-bold text-xs">
                   {currentTxs.length === 0
@@ -1036,12 +1075,17 @@ export function Dashboard() {
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredTxs.slice(0, 6).map((t) => {
+                {visibleTxs.map((t) => {
                   const isIncome = isIncomeTransaction(t);
+                  const isHighlighted = highlightedTxId === t.id;
                   return (
                     <div
                       key={t.id}
-                      className="flex justify-between items-center gap-2 p-2.5 border-2 border-[#1A1A1A] bg-white"
+                      id={`tx-row-${t.id}`}
+                      className={cn(
+                        'flex justify-between items-center gap-2 p-2.5 border-2 border-[#1A1A1A] bg-white transition-all duration-300',
+                        isHighlighted && 'ring-4 ring-[#FFE66D] bg-[#FFE66D]/25 shadow-[3px_3px_0px_#1A1A1A]'
+                      )}
                     >
                       <div className="flex items-center min-w-0">
                         <div

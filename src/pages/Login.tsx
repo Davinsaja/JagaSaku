@@ -113,7 +113,11 @@ export function Login({ onBack }: { onBack?: () => void }) {
     } catch (err: any) {
       const code = typeof err?.code === 'string' ? err.code : '';
       const rawMsg = typeof err?.message === 'string' ? err.message.slice(0, 140) : '';
-      console.error('Google Sign-In error:', code || 'no-code', rawMsg || err);
+      const isUserCancelled =
+        code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
+      if (!isUserCancelled && import.meta.env.DEV) {
+        console.error('Google Sign-In error:', code || 'no-code', rawMsg || err);
+      }
       const mapped = mapAuthError(code || undefined, 'Gagal masuk menggunakan Google.');
       setError(!code && rawMsg ? `${mapped} (${rawMsg})` : mapped);
     } finally {

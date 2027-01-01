@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { formatIDR, cn } from '../lib/utils';
+import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 import {
   calculateCycleSummary,
   evaluateSurvivalStatus,
@@ -320,6 +321,7 @@ export function Reports() {
             <FileSpreadsheet className="h-4 w-4 shrink-0" />
             <span>Excel (CSV)</span>
           </button>
+          <GlobalSearchTrigger className="hidden md:inline-flex" />
         </div>
       </div>
 

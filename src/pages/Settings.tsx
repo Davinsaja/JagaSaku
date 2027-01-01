@@ -29,6 +29,7 @@ import { getCurrentCycle } from '../lib/cycleUtils';
 import { calculateAllocationsFromAmounts, formatPct, getEffectiveAllocations } from '../lib/allocationUtils';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 
 const ALLOWANCE_PRESETS = [
   { label: '+500 rb', delta: 500000 },
@@ -553,13 +554,16 @@ export function Settings() {
             </p>
           </div>
         </div>
-        <Link
-          to="/panduan"
-          className={cn(btnBase, 'hidden sm:inline-flex h-10 px-4 bg-white text-[#1A1A1A] hover:bg-stone-50')}
-        >
-          <HelpCircle className="h-4 w-4 shrink-0" />
-          <span>Panduan</span>
-        </Link>
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
+          <Link
+            to="/panduan"
+            className={cn(btnBase, 'h-10 px-4 bg-white text-[#1A1A1A] hover:bg-stone-50')}
+          >
+            <HelpCircle className="h-4 w-4 shrink-0" />
+            <span>Panduan</span>
+          </Link>
+          <GlobalSearchTrigger className="hidden md:inline-flex" />
+        </div>
       </div>
 
       {/* Feedback Status Banner */}

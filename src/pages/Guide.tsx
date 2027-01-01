@@ -13,9 +13,12 @@ import {
   Flame,
   HelpCircle,
   ChevronRight,
+  Search,
+  Compass,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { BackButton } from '../components/BackButton';
+import { GlobalSearchTrigger, useGlobalSearch } from '../components/GlobalSearchModal';
 
 interface GuideStep {
   number: string;
@@ -36,13 +39,13 @@ const GUIDE_STEPS: GuideStep[] = [
   {
     number: '1',
     title: 'Atur uang bulanan & tanggal masuk',
-    whenLabel: 'Dilakukan di awal',
+    whenLabel: 'Sekali di awal',
     summary:
       'Masukkan uang rutin yang kamu terima tiap bulan (misalnya kiriman orang tua atau gaji) beserta tanggal masuknya.',
     details: [
-      'Nominal ini otomatis menjadi saldo awal setiap periode baru, sehingga tidak perlu dicatat ulang tiap bulan.',
-      'Jika kiriman masuk bukan tanggal 1 (misalnya tanggal 25), ubah angka di bagian Masuk setiap tanggal (1–31) agar hitungan periode bulanan pas.',
-      'Atur juga Pengingat Uang Tipis (Mode Survival) serta pembagian pos Wajib, Fleksibel, dan Darurat—bisa langsung ketik nominal Rupiah lewat tab Pakai Rupiah atau atur persennya.',
+      'Nominal ini otomatis menjadi saldo awal setiap siklus baru, jadi tidak perlu dicatat ulang tiap bulan.',
+      'Jika kiriman masuk bukan tanggal 1 (misalnya tanggal 25), ubah angka tanggal masuk (1–31) supaya hitungan sisa harinya pas.',
+      'Di halaman yang sama, atur jatah pos Wajib, Fleksibel, dan Darurat. Kalau bingung persennya, pilih tab Pakai Rupiah agar dihitung otomatis.',
     ],
     accent: 'bg-[#1A1A1A] text-white',
     actions: [
@@ -51,13 +54,13 @@ const GUIDE_STEPS: GuideStep[] = [
   },
   {
     number: '2',
-    title: 'Catat uang tambahan lewat Isi Pemasukan',
+    title: 'Gunakan Isi Pemasukan khusus uang tambahan',
     whenLabel: 'Saat ada uang ekstra',
     summary:
-      'Gunakan Isi Pemasukan khusus untuk uang masuk di luar kiriman rutin, seperti bonus, uang jajan tambahan, atau penghasilan sampingan.',
+      'Menu ini hanya untuk uang masuk di luar kiriman rutin, misalnya bonus, hadiah, atau penghasilan sampingan.',
     details: [
-      'Jangan masukkan uang bulanan tetap di sini jika sudah mengisinya di Pengaturan, supaya saldomu tidak terhitung dua kali.',
-      'Sebelum menyimpan, periksa kotak Estimasi saldo di bawah formulir untuk memastikan nominal yang diketik sudah benar.',
+      'Jangan masukkan uang bulanan rutin di sini jika sudah diisi di Pengaturan, agar saldo tidak terhitung dua kali.',
+      'Sebelum menyimpan, cek kotak estimasi saldo di bawah formulir untuk memastikan nominalnya sudah pas.',
     ],
     accent: 'bg-[#10B981] text-white',
     actions: [
@@ -69,11 +72,11 @@ const GUIDE_STEPS: GuideStep[] = [
     title: 'Catat pengeluaran setiap kali membayar',
     whenLabel: 'Dipakai setiap hari',
     summary:
-      'Biasakan mencatat langsung setelah jajan, makan, isi bensin, atau bayar keperluan kos agar sisa saldo dan jatah harian selalu akurat.',
+      'Ketuk tombol kuning + Catat di tengah bawah (atau Catat Keluar) setiap habis jajan, makan, atau bayar kebutuhan.',
     details: [
-      'Isi nominal secara cepat memakai tombol +10rb, +25rb, +50rb, atau +100rb, lalu tulis keterangan singkat.',
+      'Pakai tombol cepat +10rb, +25rb, +50rb, atau +100rb untuk mengisi nominal lebih praktis.',
       'Pilih pos yang sesuai: Wajib (kos, listrik, makan pokok), Fleksibel (jajan, kopi, hiburan), atau Darurat (obat dan keperluan mendadak).',
-      'Jika ada catatan yang salah, hapus dari daftar Transaksi Terakhir di Beranda. Muncul tombol Urungkan selama beberapa detik bila terhapus tidak sengaja.',
+      'Salah catat? Hapus saja dari daftar Transaksi Terakhir di Beranda. Kamu punya beberapa detik untuk menekan Urungkan jika terhapus tidak sengaja.',
     ],
     accent: 'bg-[#FF6B6B] text-white',
     actions: [
@@ -85,10 +88,10 @@ const GUIDE_STEPS: GuideStep[] = [
     title: 'Pantau sisa saldo & batas Aman/Hari di Beranda',
     whenLabel: 'Cek berkala',
     summary:
-      'Kartu utama di Beranda merangkum sisa uangmu untuk periode berjalan, tanggal kiriman berikutnya, dan batas belanja Aman/Hari.',
+      'Beranda merangkum sisa uang siklus ini, tanggal kiriman berikutnya, serta batas Aman/Hari.',
     details: [
-      'Angka Aman/Hari adalah perkiraan maksimal yang sebaiknya kamu pakai per hari agar uang cukup sampai kiriman berikutnya tiba.',
-      'Bagian Pembagian Kiriman menunjukkan sisa jatah masing-masing pos (Wajib, Fleksibel, dan Darurat) secara otomatis setiap kamu mencatat pengeluaran.',
+      'Angka Aman/Hari menunjukkan batas ideal belanja per hari agar uangmu cukup sampai tanggal kiriman berikutnya.',
+      'Kartu Pembagian Kiriman otomatis berkurang sesuai pos yang kamu pilih saat mencatat pengeluaran.',
     ],
     accent: 'bg-[#FFE66D] text-[#1A1A1A]',
     actions: [
@@ -97,13 +100,14 @@ const GUIDE_STEPS: GuideStep[] = [
   },
   {
     number: '5',
-    title: 'Catat daftar tagihan agar tidak telat bayar',
-    whenLabel: 'Tagihan rutin & berkala',
+    title: 'Simpan jadwal Tagihan agar tidak telat bayar',
+    whenLabel: 'Tagihan rutin',
     summary:
-      'Simpan jadwal sewa kos, listrik, air, atau internet di menu Tagihan supaya tanggal jatuh temponya selalu diingatkan.',
+      'Catat sewa kos, Wi-Fi, listrik, atau iuran air di menu Tagihan supaya kamu mendapat pengingat sebelum jatuh tempo.',
     details: [
-      'Tagihan yang mendekati atau melewati jatuh tempo otomatis muncul pada pengingat di bagian atas layar dan kotak Agenda & Tagihan di Beranda.',
-      'Setelah dibayar, tandai lunas pada tagihan tersebut agar tidak lagi masuk hitungan tagihan tertunda.',
+      'Pilih siklus Tiap Tanggal Tetap (misalnya tiap tanggal 5) atau Per Bulan (30 Hari) sesuai jadwal tagihanmu.',
+      'Tagihan yang mendekati atau melewati jatuh tempo otomatis muncul di bagian atas layar dan kotak Agenda & Tagihan di Beranda.',
+      'Setelah dibayar, ketuk lingkarannya untuk menandai Lunas.',
     ],
     accent: 'bg-[#4ECDC4] text-[#1A1A1A]',
     actions: [
@@ -112,13 +116,13 @@ const GUIDE_STEPS: GuideStep[] = [
   },
   {
     number: '6',
-    title: 'Pisahkan target di Celengan & catat Patungan',
+    title: 'Nabung di Celengan & lacak Patungan teman',
     whenLabel: 'Sesuai kebutuhan',
     summary:
-      'Gunakan Celengan untuk memantau progres tabungan dan menu Patungan saat menalangi biaya bersama teman.',
+      'Gunakan Celengan untuk target tabungan terpisah, dan Patungan saat kamu menalangi bayaran bersama teman.',
     details: [
-      'Di Celengan, buat target nominal yang ingin dicapai lalu catat setiap kali kamu menyetor atau menarik dana.',
-      'Di Patungan, masukkan total tagihan (misalnya Wi-Fi atau makan bareng) dan daftar nama teman agar jelas siapa yang sudah lunas dan siapa yang belum.',
+      'Di Celengan, buat target barang atau dana cadangan lalu catat setiap kali kamu menabung atau mengambil dana.',
+      'Di Patungan, masukkan total biaya (misalnya galon, makan bareng, atau Wi-Fi kos) lalu tandai teman yang sudah membayar.',
     ],
     accent: 'bg-white text-[#1A1A1A]',
     actions: [
@@ -128,13 +132,13 @@ const GUIDE_STEPS: GuideStep[] = [
   },
   {
     number: '7',
-    title: 'Lihat jadwal di Kalender & unduh Laporan',
+    title: 'Cek jadwal di Kalender & unduh Laporan',
     whenLabel: 'Evaluasi bulanan',
     summary:
-      'Cek alur uang dari waktu ke waktu lewat Kalender dan unduh ringkasan catatanmu di halaman Laporan.',
+      'Lihat riwayat harian di Kalender dan unduh ringkasan catatan keuanganmu di halaman Laporan.',
     details: [
-      'Kalender menampilkan gabungan tanggal libur nasional, agenda atau pengingat buatanmu, serta jadwal tagihan jatuh tempo.',
-      'Halaman Laporan merangkum pengeluaran per minggu dan per pos, serta menyediakan tombol unduh CSV dan PDF yang rapi.',
+      'Kalender menampilkan jadwal tagihan jatuh tempo, catatan harian, pengingat buatanmu, serta hari libur nasional.',
+      'Laporan merangkum total pemasukan, pengeluaran per minggu/pos, serta menyediakan tombol unduh file PDF dan CSV.',
     ],
     accent: 'bg-[#1A1A1A] text-white',
     actions: [
@@ -146,27 +150,37 @@ const GUIDE_STEPS: GuideStep[] = [
 
 const QUICK_FAQ = [
   {
+    q: 'Di mana menu Patungan, Kalender, Laporan, dan Pengaturan di layar HP?',
+    a: 'Ketuk tombol Menu di pojok kanan bawah layar untuk membuka semua halaman tersebut. Kamu juga bisa langsung mencarinya lewat ikon Kaca Pembesar (Cari) di pojok kanan atas.',
+  },
+  {
+    q: 'Bagaimana cara mencari tagihan, transaksi lama, atau celengan dengan cepat?',
+    a: 'Ketuk ikon Kaca Pembesar di pojok kanan atas (atau tekan Ctrl+K di laptop), lalu ketik kata kuncinya seperti "wifi", "makan", nominal angka, atau nama target celengan. Klik hasilnya untuk langsung membuka dan menyorot item tersebut.',
+  },
+  {
     q: 'Apa bedanya mengisi uang di Pengaturan dengan Isi Pemasukan?',
-    a: 'Pengaturan digunakan untuk uang bulanan tetap (seperti kiriman rutin atau gaji) yang otomatis dihitung tiap periode baru. Isi Pemasukan digunakan hanya untuk uang tambahan di luar kiriman rutin agar saldo tidak terhitung ganda.',
+    a: 'Pengaturan dipakai untuk uang bulanan tetap (kiriman rutin atau gaji) yang otomatis masuk tiap siklus baru. Isi Pemasukan dipakai hanya untuk uang tambahan di luar kiriman rutin agar saldo tidak terhitung ganda.',
   },
   {
     q: 'Bagaimana kalau bingung membagi persen pos Wajib, Fleksibel, dan Darurat?',
-    a: 'Buka menu Pengaturan bagian Bagi Jatah Pengeluaran, lalu pilih tab Pakai Rupiah. Cukup masukkan perkiraan biaya kos, makan, tagihan, dan dana darurat dalam Rupiah—sistem akan menghitung persentasenya secara otomatis.',
+    a: 'Buka Pengaturan di bagian Bagi Jatah Pengeluaran, lalu pilih tab Pakai Rupiah. Ketik saja perkiraan biaya kos, makan, tagihan, dan dana darurat dalam Rupiah—sistem menghitung persentasenya otomatis.',
   },
   {
     q: 'Kenapa tampilan layar dan kartu saldo berubah merah?',
-    a: 'Artinya Mode Survival sedang aktif karena sisa saldomu menyentuh batas pengingat hemat, atau saldo sedang minus (Defisit). Kamu bisa ubah batas angkanya di menu Pengaturan bagian Pengingat Uang Tipis.',
+    a: 'Artinya Mode Survival sedang aktif karena sisa saldomu menyentuh batas pengingat hemat, atau saldo sudah minus (Defisit). Kamu bisa mengubah angka batasnya di Pengaturan pada bagian Pengingat Uang Tipis.',
   },
   {
     q: 'Bagaimana jika ingin menghapus semua catatan dan mulai dari nol?',
-    a: 'Buka halaman Pengaturan lalu gulir ke bagian paling bawah pada Reset Data. Semua transaksi, tagihan, celengan, dan patungan akan dibersihkan ke Rp 0 tanpa menghapus akunmu.',
+    a: 'Buka halaman Pengaturan lalu gulir ke bagian paling bawah pada Reset Data. Semua transaksi, tagihan, celengan, dan patungan akan dibersihkan tanpa menghapus akunmu.',
   },
 ];
 
 export function Guide() {
+  const { openSearch } = useGlobalSearch();
+
   const getBtnClass = (variant: GuideStep['actions'][number]['variant']) => {
     const base =
-      'inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 brutal-border shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold transition-transform hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap shrink-0';
+      'inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 brutal-border shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold transition-transform hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap shrink-0 cursor-pointer';
     switch (variant) {
       case 'income':
         return cn(base, 'bg-[#10B981] text-white');
@@ -192,20 +206,45 @@ export function Guide() {
               Panduan Penggunaan
             </h1>
             <p className="text-xs font-semibold text-stone-500 mt-0.5">
-              Langkah singkat memakai JagaSaku dari awal sampai akhir periode
+              Cara singkat &amp; jelas memakai JagaSaku dari awal sampai akhir bulan
             </p>
           </div>
         </div>
+        <GlobalSearchTrigger className="hidden md:inline-flex" />
       </div>
 
-      {/* Natural Intro Banner */}
-      <div className="bg-[#FFE66D] brutal-border brutal-shadow p-4 sm:p-5 space-y-1.5">
-        <p className="text-sm font-bold text-[#1A1A1A] leading-relaxed">
-          Baru mulai memakai JagaSaku? Ikuti langkah 1 sampai 4 di bawah sebagai kebiasaan utama, lalu manfaatkan langkah 5 sampai 7 sesuai kebutuhanmu.
-        </p>
-        <p className="text-xs font-medium text-stone-800 leading-relaxed">
-          Catatan singkat: “periode” atau “siklus” adalah rentang waktu dari tanggal kirimanmu bulan ini sampai sehari sebelum kiriman bulan berikutnya.
-        </p>
+      {/* Intro & Navigation Guide */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-[#FFE66D] brutal-border brutal-shadow p-4 sm:p-5 space-y-2">
+          <p className="text-sm font-bold text-[#1A1A1A] leading-relaxed">
+            Baru mulai? Cukup biasakan <strong>Langkah 1 sampai 4</strong> dulu, lalu pakai Langkah 5 sampai 7 sesuai kebutuhan.
+          </p>
+          <p className="text-xs font-medium text-stone-800 leading-relaxed">
+            <strong>Arti “Siklus”:</strong> rentang waktu dari tanggal kirimanmu bulan ini sampai sehari sebelum tanggal kiriman bulan depan.
+          </p>
+        </div>
+
+        <div className="bg-white brutal-border shadow-[3px_3px_0px_#1A1A1A] p-4 sm:p-5 flex flex-col justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Compass className="h-4 w-4 text-[#1A1A1A] shrink-0" />
+              <h2 className="font-display font-bold text-sm text-[#1A1A1A]">
+                Cara Cepat Cari Menu &amp; Data
+              </h2>
+            </div>
+            <p className="text-xs font-medium text-stone-600 leading-relaxed">
+              Ketuk ikon <strong>Kaca Pembesar</strong> di pojok kanan atas (atau <kbd className="px-1 py-0.5 border border-[#1A1A1A] bg-stone-50 text-[10px] font-bold">Ctrl+K</kbd>) untuk mencari menu, tagihan, transaksi, maupun celengan dalam satu tempat.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openSearch}
+            className={cn(getBtnClass('primary'), 'w-full sm:w-fit')}
+          >
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <span>Coba Pencarian Cepat</span>
+          </button>
+        </div>
       </div>
 
       {/* Step-by-step Cards */}
@@ -292,7 +331,7 @@ export function Guide() {
         </p>
 
         <div className="flex flex-wrap gap-2">
-          <Link to="/pengaturan" className={getBtnClass('dark')}>
+          <Link to="/pengaturan#survival" className={getBtnClass('dark')}>
             <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
             <span>Atur Batas</span>
           </Link>

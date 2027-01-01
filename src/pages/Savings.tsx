@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { SavingsTarget } from '../types';
 import { formatIDR, formatNumberWithDots, parseNumberFromDots, cn } from '../lib/utils';
 import { formatPct, getEffectiveAllocations } from '../lib/allocationUtils';
+import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 import {
   Target,
   Calendar,
@@ -38,6 +40,35 @@ export function Savings() {
   // Delete Confirmation Modal State (Error Prevention H5)
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<SavingsTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [highlightedTargetId, setHighlightedTargetId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Highlight and scroll to a specific savings target when opened from Global Search
+  useEffect(() => {
+    const targetId = searchParams.get('highlight');
+    if (!targetId) return;
+    if (!(state.savingsTargets || []).some((t) => t.id === targetId)) return;
+
+    setHighlightedTargetId(targetId);
+
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(`savings-card-${targetId}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('highlight');
+    setSearchParams(nextParams, { replace: true });
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedTargetId((curr) => (curr === targetId ? null : curr));
+    }, 3600);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [searchParams, setSearchParams, state.savingsTargets]);
 
   // Close open modals on Escape (User Control & Freedom H3)
   useEffect(() => {
@@ -206,14 +237,17 @@ export function Savings() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenAddModal}
-          className={cn(btnBase, 'h-11 px-4 bg-[#FFE66D] text-[#1A1A1A] hover:bg-[#ffdf4d] w-full sm:w-auto')}
-        >
-          <Plus className="h-4 w-4 text-[#1A1A1A] stroke-[2.5] shrink-0" />
-          <span>Buat Target Baru</span>
-        </button>
+        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={handleOpenAddModal}
+            className={cn(btnBase, 'h-11 px-4 bg-[#FFE66D] text-[#1A1A1A] hover:bg-[#ffdf4d] w-full sm:w-auto')}
+          >
+            <Plus className="h-4 w-4 text-[#1A1A1A] stroke-[2.5] shrink-0" />
+            <span>Buat Target Baru</span>
+          </button>
+          <GlobalSearchTrigger className="hidden md:inline-flex" />
+        </div>
       </div>
 
       {/* Ringkasan Celengan */}
@@ -278,13 +312,16 @@ export function Savings() {
                 ? Math.min(100, Math.round((target.currentAmount / target.targetAmount) * 100))
                 : 0;
             const isCompleted = target.targetAmount > 0 && target.currentAmount >= target.targetAmount;
+            const isHighlighted = highlightedTargetId === target.id;
 
             return (
               <div
                 key={target.id}
+                id={`savings-card-${target.id}`}
                 className={cn(
-                  'bg-white border-2 border-[#1A1A1A] shadow-[3px_3px_0px_#1A1A1A] p-4 sm:p-5 flex flex-col justify-between gap-4',
-                  isCompleted && 'bg-[#10B981]/5'
+                  'bg-white border-2 border-[#1A1A1A] shadow-[3px_3px_0px_#1A1A1A] p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all duration-300',
+                  isCompleted && !isHighlighted && 'bg-[#10B981]/5',
+                  isHighlighted && 'ring-4 ring-[#FFE66D] bg-[#FFE66D]/20 shadow-[4px_4px_0px_#1A1A1A]'
                 )}
               >
                 <div className="flex justify-between items-start gap-3">

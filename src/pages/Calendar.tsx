@@ -17,6 +17,7 @@ import {
 import { cn, formatIDR } from '../lib/utils';
 import { getHolidaysInMonth, getNationalHoliday, isSundayDateStr } from '../lib/holidayUtils';
 import { getBillDueInfo, isBillDueOnDate, toLocalDateKey } from '../lib/billUtils';
+import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 
 const MONTH_NAMES = [
   'Januari',
@@ -249,6 +250,7 @@ export function Calendar() {
           >
             <ChevronRight className="h-4 w-4" />
           </button>
+          <GlobalSearchTrigger className="hidden md:inline-flex" />
         </div>
       </div>
 

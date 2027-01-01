@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { Bill, BillCycleType } from '../types';
 import { formatIDR, cn, formatNumberWithDots, parseNumberFromDots } from '../lib/utils';
+import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 import {
   getBillDueInfo,
   getUrgentBills,
@@ -58,9 +60,40 @@ export function Bills() {
   // Delete confirmation popup card (replaces delete toast)
   const [deleteTarget, setDeleteTarget] = useState<Bill[] | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [highlightedBillId, setHighlightedBillId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const nameRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+
+  // Highlight and scroll to a specific bill when opened from Global Search
+  useEffect(() => {
+    const targetId = searchParams.get('highlight');
+    if (!targetId) return;
+    if (!state.bills.some((b) => b.id === targetId)) return;
+
+    setFilter('all');
+    setSearchQuery('');
+    setHighlightedBillId(targetId);
+
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(`bill-card-${targetId}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('highlight');
+    setSearchParams(nextParams, { replace: true });
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedBillId((curr) => (curr === targetId ? null : curr));
+    }, 3600);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [searchParams, setSearchParams, state.bills]);
 
   // Real-time clock refresh every 60s + when tab regains focus so due labels flip cleanly at midnight
   useEffect(() => {
@@ -330,19 +363,22 @@ export function Bills() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className={cn(
-            'min-h-[42px] px-4 border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold inline-flex items-center gap-1.5 active:translate-y-px transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-            isAdding
-              ? 'bg-white text-[#1A1A1A] hover:bg-stone-100'
-              : 'bg-[#FFE66D] text-[#1A1A1A] hover:bg-[#ffd93b]'
-          )}
-        >
-          {isAdding ? <X className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
-          <span>{isAdding ? 'Tutup' : 'Tambah'}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className={cn(
+              'min-h-[42px] px-4 border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold inline-flex items-center gap-1.5 active:translate-y-px transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+              isAdding
+                ? 'bg-white text-[#1A1A1A] hover:bg-stone-100'
+                : 'bg-[#FFE66D] text-[#1A1A1A] hover:bg-[#ffd93b]'
+            )}
+          >
+            {isAdding ? <X className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
+            <span>{isAdding ? 'Tutup' : 'Tambah'}</span>
+          </button>
+          <GlobalSearchTrigger className="hidden md:inline-flex" />
+        </div>
       </div>
 
       {/* Compact Urgent Due-Date Alert */}
@@ -772,13 +808,16 @@ export function Bills() {
         {filteredBills.map(({ bill, info }) => {
           const style = statusStyles[info.status];
           const isSelected = selectedIds.includes(bill.id);
+          const isHighlighted = highlightedBillId === bill.id;
           return (
             <div
               key={bill.id}
+              id={`bill-card-${bill.id}`}
               className={cn(
-                'bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] sm:shadow-[3px_3px_0px_#1A1A1A] overflow-hidden flex flex-col transition-colors',
-                info.isPaidThisMonth && !selectMode && 'opacity-75 shadow-none bg-stone-50',
-                selectMode && isSelected && 'bg-[#FFE66D]/20 shadow-[2px_2px_0px_#1A1A1A]'
+                'bg-white brutal-border shadow-[2px_2px_0px_#1A1A1A] sm:shadow-[3px_3px_0px_#1A1A1A] overflow-hidden flex flex-col transition-all duration-300',
+                info.isPaidThisMonth && !selectMode && !isHighlighted && 'opacity-75 shadow-none bg-stone-50',
+                selectMode && isSelected && 'bg-[#FFE66D]/20 shadow-[2px_2px_0px_#1A1A1A]',
+                isHighlighted && 'ring-4 ring-[#FFE66D] bg-[#FFE66D]/25 shadow-[4px_4px_0px_#1A1A1A]'
               )}
             >
               <div className={cn('h-1.5 w-full border-b-2 border-[#1A1A1A]', style.stripe)} />

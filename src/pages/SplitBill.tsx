@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { formatIDR, cn, formatNumberWithDots, parseNumberFromDots } from '../lib/utils';
 import { Plus, Users, ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 
 export function SplitBill() {
   const { state, addSplitSession } = useStore();
@@ -37,14 +38,17 @@ export function SplitBill() {
     <div className="max-w-6xl mx-auto w-full space-y-5 sm:space-y-6 pb-8">
       <div className="flex flex-wrap justify-between items-center gap-3 border-b-2 border-[#1A1A1A] pb-3.5 sm:pb-4">
         <h1 className="text-xl sm:text-2xl font-display font-bold text-[#1A1A1A] tracking-tight uppercase">Patungan</h1>
-        <button 
-          type="button"
-          onClick={() => setIsAdding(!isAdding)}
-          className="min-h-[42px] bg-[#FFE66D] text-[#1A1A1A] brutal-border shadow-[2px_2px_0px_#1A1A1A] px-4 py-2 font-bold uppercase tracking-widest text-xs flex items-center hover:-translate-y-0.5 transition-transform whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="h-4 w-4 mr-1.5 shrink-0" />
-          Bikin Sesi
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button 
+            type="button"
+            onClick={() => setIsAdding(!isAdding)}
+            className="min-h-[42px] bg-[#FFE66D] text-[#1A1A1A] brutal-border shadow-[2px_2px_0px_#1A1A1A] px-4 py-2 font-bold uppercase tracking-widest text-xs flex items-center hover:-translate-y-0.5 transition-transform whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="h-4 w-4 mr-1.5 shrink-0" />
+            Bikin Sesi
+          </button>
+          <GlobalSearchTrigger className="hidden md:inline-flex" />
+        </div>
       </div>
 
       {isAdding && (

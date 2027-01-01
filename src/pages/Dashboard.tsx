@@ -34,7 +34,6 @@ import {
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Transaction } from '../types';
 import { BannerCarousel } from '../components/BannerCarousel';
-import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 
 type ToastState = {
   id: number;
@@ -321,6 +320,120 @@ export function Dashboard() {
     [effectiveAllocations]
   );
 
+  const bucketStates = useMemo(() => {
+    const rawById: Record<string, { allocated: number; spent: number; rawLeft: number }> = {};
+    for (const b of buckets) {
+      const allocated = b.allocated;
+      const spent = totalsByCategory[b.id] || 0;
+      rawById[b.id] = { allocated, spent, rawLeft: allocated - spent };
+    }
+
+    const totalPositiveRawLeft = buckets.reduce(
+      (sum, b) => sum + Math.max(0, rawById[b.id].rawLeft),
+      0
+    );
+    const realWalletRemaining = Math.max(0, remaining);
+    const isConstrainedByBalance =
+      allowanceAmount > 0 && (realWalletRemaining < totalPositiveRawLeft || isAlertHero);
+
+    let pool = realWalletRemaining;
+    const effectiveLeftById: Record<string, number> = {
+      wajib: Math.max(0, rawById.wajib?.rawLeft ?? 0),
+      fleksibel: Math.max(0, rawById.fleksibel?.rawLeft ?? 0),
+      darurat: Math.max(0, rawById.darurat?.rawLeft ?? 0),
+    };
+
+    if (isConstrainedByBalance) {
+      // During tight balance / Mode Survival, prioritize essential Wajib -> Darurat -> Fleksibel
+      const priorityOrder: Array<'wajib' | 'darurat' | 'fleksibel'> = ['wajib', 'darurat', 'fleksibel'];
+      for (const id of priorityOrder) {
+        const wanted = Math.max(0, rawById[id]?.rawLeft ?? 0);
+        const granted = Math.min(wanted, pool);
+        effectiveLeftById[id] = granted;
+        pool = Math.max(0, pool - granted);
+      }
+    }
+
+    return buckets.map((b) => {
+      const { allocated, spent, rawLeft } = rawById[b.id];
+      const isOver = rawLeft < 0;
+      const effectiveLeft = isOver ? rawLeft : effectiveLeftById[b.id];
+      const absorbedByOther = !isOver ? Math.max(0, rawLeft - effectiveLeft) : 0;
+      const isBlockedByDeficit = !isOver && isDeficit && rawLeft >= 0;
+      const isDepletedByOther = !isOver && !isDeficit && absorbedByOther > 0 && effectiveLeft === 0;
+      const isCappedByOther = !isOver && !isDeficit && absorbedByOther > 0 && effectiveLeft > 0;
+      const percentSpent =
+        allocated > 0
+          ? Math.min(100, Math.max(0, Math.round((spent / allocated) * 100)))
+          : spent > 0
+          ? 100
+          : 0;
+
+      let statusLabel = 'Aman';
+      let statusColor = 'text-[#10B981]';
+      if (allowanceAmount <= 0 || allocated <= 0) {
+        statusLabel = 'Belum diatur';
+        statusColor = 'text-stone-400';
+      } else if (isOver) {
+        statusLabel = 'Melebihi';
+        statusColor = isAlertHero ? 'text-[#DC2626]' : 'text-[#FF6B6B]';
+      } else if (isBlockedByDeficit || isDepletedByOther) {
+        statusLabel = isAlertHero || isBlockedByDeficit ? 'Ditahan' : 'Terserap';
+        statusColor = 'text-[#DC2626]';
+      } else if (effectiveLeft === 0) {
+        statusLabel = 'Habis';
+        statusColor = isAlertHero ? 'text-[#DC2626]' : 'text-[#D97706]';
+      } else if (isAlertHero && b.id === 'fleksibel') {
+        statusLabel = 'Tahan Jajan';
+        statusColor = 'text-[#B91C1C]';
+      } else if (isAlertHero || isCappedByOther || percentSpent >= 80) {
+        statusLabel = isAlertHero ? 'Prioritas' : isCappedByOther ? 'Terbatas' : 'Hampir habis';
+        statusColor = isAlertHero ? 'text-[#B91C1C]' : 'text-[#D97706]';
+      }
+
+      const dailyFlexEstimate =
+        b.id === 'fleksibel' &&
+        !isAlertHero &&
+        !isCappedByOther &&
+        allocated > 0 &&
+        effectiveLeft > 0 &&
+        cycle.daysRemaining > 0
+          ? Math.floor(effectiveLeft / cycle.daysRemaining)
+          : 0;
+
+      let survivalNote = '';
+      if (isBlockedByDeficit && rawLeft > 0) {
+        survivalNote = 'Saldo minus — tahan pengeluaran pos ini';
+      } else if (isDepletedByOther) {
+        survivalNote = isAlertHero
+          ? 'Terpakai pos lain · tahan pengeluaran saat Mode Survival'
+          : 'Sisa jatah terserap untuk menutup pos lain';
+      } else if (isCappedByOther) {
+        survivalNote = 'Sisa riil terbatas karena sebagian terpakai pos lain';
+      } else if (isAlertHero && !isOver && effectiveLeft > 0) {
+        survivalNote =
+          b.id === 'fleksibel'
+            ? 'Mode Survival: tunda jajan, utamakan kebutuhan pokok'
+            : `Maks ${formatIDR(dailySafeBudget)}/hr dari total sisa saldo`;
+      }
+
+      return {
+        ...b,
+        allocated,
+        spent,
+        rawLeft,
+        effectiveLeft,
+        isOver,
+        absorbedByOther,
+        percentSpent,
+        statusLabel,
+        statusColor,
+        dailyFlexEstimate,
+        survivalNote,
+      };
+    });
+  }, [buckets, totalsByCategory, remaining, allowanceAmount, isAlertHero, isDeficit, cycle.daysRemaining, dailySafeBudget]);
+
   // Shared button style classes for strict consistency across Beranda
   const btnBase =
     'inline-flex items-center justify-center gap-1.5 brutal-border shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold uppercase tracking-wider transition-transform hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap shrink-0';
@@ -348,7 +461,6 @@ export function Dashboard() {
             <HelpCircle className="h-3.5 w-3.5 shrink-0" />
             <span>Panduan</span>
           </Link>
-          <GlobalSearchTrigger size="sm" />
         </div>
       </div>
 
@@ -411,13 +523,13 @@ export function Dashboard() {
             {hasTopStrip && (
               <div
                 className={cn(
-                  'px-4 sm:px-6 py-2.5 border-b-2 border-[#1A1A1A] flex flex-wrap items-center justify-between gap-2',
+                  'px-3 sm:px-6 py-2 sm:py-2.5 border-b-2 border-[#1A1A1A] flex items-center justify-between gap-2',
                   isAlertHero ? 'bg-[#DC2626] text-white' : 'bg-[#FFE66D] text-[#1A1A1A]'
                 )}
               >
                 <span
                   className={cn(
-                    'px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 border-2 border-[#1A1A1A]',
+                    'px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 border-2 border-[#1A1A1A] shrink-0 whitespace-nowrap',
                     isAlertHero ? 'bg-[#FFE66D] text-[#1A1A1A]' : 'bg-[#1A1A1A] text-white'
                   )}
                 >
@@ -429,18 +541,19 @@ export function Dashboard() {
                   <span>{survival.badgeLabel}</span>
                 </span>
 
-                <div className="bg-white text-[#1A1A1A] border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] px-2 sm:px-2.5 py-0.5 inline-flex items-center gap-1.5 tabular-nums">
+                <div className="bg-white text-[#1A1A1A] border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] px-1.5 sm:px-2.5 py-0.5 inline-flex items-center gap-1 sm:gap-1.5 tabular-nums shrink-0">
                   <Calendar className="h-3 w-3 shrink-0 text-[#1A1A1A]" />
                   <span className="text-[10px] sm:text-[11px] font-bold whitespace-nowrap">
-                    Kiriman {nextPaydayLabel}
+                    <span className="hidden sm:inline">Kiriman </span>
+                    {nextPaydayLabel}
                   </span>
                   <span
                     className={cn(
-                      'text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 uppercase tracking-wide whitespace-nowrap',
+                      'text-[9px] sm:text-[10px] font-bold px-1 sm:px-1.5 py-0.5 uppercase tracking-wide whitespace-nowrap',
                       isAlertHero ? 'bg-[#DC2626] text-white' : 'bg-[#1A1A1A] text-white'
                     )}
                   >
-                    {cycle.daysRemaining} hr lagi
+                    {cycle.daysRemaining} hr<span className="hidden sm:inline"> lagi</span>
                   </span>
                 </div>
               </div>
@@ -807,15 +920,27 @@ export function Dashboard() {
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] font-medium text-stone-500 mt-0.5">
+                <p
+                  className={cn(
+                    'text-[11px] mt-0.5',
+                    isAlertHero ? 'font-semibold text-[#991B1B]' : 'font-medium text-stone-500'
+                  )}
+                >
                   {allowanceAmount === 0
                     ? 'Isi kiriman bulanan dulu untuk lihat jatah tiap pos secara otomatis.'
+                    : isDeficit
+                    ? 'Saldo sudah minus: semua sisa jatah pos ditahan sampai ada pemasukan baru.'
+                    : isAlertHero
+                    ? 'Mode Survival aktif: sisa saldo nyata diprioritaskan untuk pos Wajib & Darurat, jajan ditahan.'
                     : 'Uang bulanan dibagi jadi 3 pos dan otomatis berkurang saat kamu catat keluar.'}
                 </p>
               </div>
               <Link
                 to="/pengaturan#pembagian"
-                className="text-[11px] font-bold text-[#1A1A1A] hover:underline whitespace-nowrap shrink-0 mt-0.5 sm:mt-0"
+                className={cn(
+                  'text-[11px] font-bold hover:underline whitespace-nowrap shrink-0 mt-0.5 sm:mt-0',
+                  isAlertHero ? 'text-[#991B1B]' : 'text-[#1A1A1A]'
+                )}
               >
                 Hitung / Atur
               </Link>
@@ -836,41 +961,27 @@ export function Dashboard() {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {buckets.map((b) => {
-                const allocated = b.allocated;
-                const spent = totalsByCategory[b.id] || 0;
-                const left = allocated - spent;
-                const isOver = left < 0;
-                const percentSpent =
-                  allocated > 0 ? Math.min(100, Math.max(0, Math.round((spent / allocated) * 100))) : spent > 0 ? 100 : 0;
-
-                const statusLabel =
-                  allowanceAmount <= 0 || allocated <= 0
-                    ? 'Belum diatur'
-                    : isOver
-                    ? 'Melebihi'
-                    : left === 0
-                    ? 'Habis'
-                    : percentSpent >= 80
-                    ? 'Hampir habis'
-                    : 'Aman';
-
-                const statusColor =
-                  allowanceAmount <= 0 || allocated <= 0
-                    ? 'text-stone-400'
-                    : isOver
-                    ? 'text-[#FF6B6B]'
-                    : left === 0 || percentSpent >= 80
-                    ? 'text-[#D97706]'
-                    : 'text-[#10B981]';
-
-                const dailyFlexEstimate =
-                  b.id === 'fleksibel' && allocated > 0 && left > 0 && cycle.daysRemaining > 0
-                    ? Math.floor(left / cycle.daysRemaining)
-                    : 0;
+              {bucketStates.map((b) => {
+                const {
+                  allocated,
+                  spent,
+                  effectiveLeft,
+                  isOver,
+                  absorbedByOther,
+                  percentSpent,
+                  statusLabel,
+                  statusColor,
+                  dailyFlexEstimate,
+                  survivalNote,
+                } = b;
 
                 const stripeColor =
                   b.id === 'wajib' ? 'bg-[#FFE66D]' : b.id === 'fleksibel' ? 'bg-[#4ECDC4]' : 'bg-[#FF6B6B]';
+                const effectiveStripeColor = isAlertHero
+                  ? isOver || effectiveLeft === 0
+                    ? 'bg-[#DC2626]'
+                    : 'bg-[#EF4444]'
+                  : stripeColor;
                 const badgeClass =
                   b.id === 'wajib'
                     ? 'bg-[#FFE66D] text-[#1A1A1A]'
@@ -882,12 +993,22 @@ export function Dashboard() {
                   <div
                     key={b.id}
                     className={cn(
-                      'bg-white text-[#1A1A1A] brutal-border shadow-[3px_3px_0px_#1A1A1A] overflow-hidden flex flex-col justify-between',
-                      isAlertHero && 'survival-card-accent'
+                      'text-[#1A1A1A] brutal-border shadow-[3px_3px_0px_#1A1A1A] overflow-hidden flex flex-col justify-between',
+                      isAlertHero
+                        ? isOver || effectiveLeft === 0
+                          ? 'bg-[#FFF5F5] survival-card-accent'
+                          : 'bg-white survival-card-accent'
+                        : 'bg-white'
                     )}
                   >
-                    {/* Crisp colored top stripe matching bucket color in Pengaturan & Catat */}
-                    <div className={cn('h-2 w-full border-b-2 border-[#1A1A1A]', stripeColor)} />
+                    {/* Top stripe: red Survival strip during Mode Survival, bucket color in normal mode */}
+                    <div
+                      className={cn(
+                        'h-2 w-full border-b-2',
+                        isAlertHero ? 'border-[#991B1B]' : 'border-[#1A1A1A]',
+                        effectiveStripeColor
+                      )}
+                    />
 
                     <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                       <div>
@@ -900,9 +1021,22 @@ export function Dashboard() {
                           >
                             {b.title}
                           </span>
-                          <span className={cn('text-[11px] font-bold whitespace-nowrap', statusColor)}>
-                            {statusLabel}
-                          </span>
+                          {isAlertHero && allowanceAmount > 0 && allocated > 0 ? (
+                            <span
+                              className={cn(
+                                'px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide whitespace-nowrap border',
+                                isOver
+                                  ? 'bg-[#DC2626] text-white border-[#1A1A1A]'
+                                  : 'bg-[#FFE4E6] text-[#B91C1C] border-[#DC2626]'
+                              )}
+                            >
+                              {statusLabel}
+                            </span>
+                          ) : (
+                            <span className={cn('text-[11px] font-bold whitespace-nowrap', statusColor)}>
+                              {statusLabel}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-stone-500 font-medium">{b.desc}</p>
                       </div>
@@ -911,33 +1045,74 @@ export function Dashboard() {
                         <p
                           className={cn(
                             'text-[10px] font-bold uppercase tracking-wider',
-                            isOver ? 'text-[#FF6B6B]' : 'text-stone-500'
+                            isOver
+                              ? isAlertHero
+                                ? 'text-[#DC2626]'
+                                : 'text-[#FF6B6B]'
+                              : isAlertHero
+                              ? 'text-[#991B1B]'
+                              : 'text-stone-500'
                           )}
                         >
-                          {isOver ? 'Melebihi jatah' : 'Sisa jatah'}
+                          {isOver
+                            ? 'Melebihi jatah'
+                            : absorbedByOther > 0
+                            ? 'Sisa saldo nyata'
+                            : 'Sisa jatah'}
                         </p>
                         <p
                           className={cn(
                             'text-xl font-display font-bold leading-tight mt-0.5',
-                            isOver ? 'text-[#FF6B6B]' : 'text-[#1A1A1A]'
+                            isOver
+                              ? isAlertHero
+                                ? 'text-[#DC2626]'
+                                : 'text-[#FF6B6B]'
+                              : effectiveLeft === 0 && (isAlertHero || absorbedByOther > 0)
+                              ? isAlertHero
+                                ? 'text-[#991B1B]'
+                                : 'text-stone-500'
+                              : 'text-[#1A1A1A]'
                           )}
                         >
-                          {formatIDR(left)}
+                          {formatIDR(effectiveLeft)}
                         </p>
                         <p className="text-[11px] font-medium text-stone-500 mt-0.5">
                           dari {formatIDR(allocated)} ({formatPct(b.pct)})
                         </p>
-                        {dailyFlexEstimate > 0 && (
+                        {survivalNote ? (
+                          <p
+                            className={cn(
+                              'text-[11px] font-bold mt-2 leading-snug px-2.5 py-1.5 border',
+                              isAlertHero
+                                ? 'bg-[#FFE4E6]/85 border-[#DC2626] text-[#991B1B]'
+                                : 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                            )}
+                          >
+                            {survivalNote}
+                          </p>
+                        ) : dailyFlexEstimate > 0 ? (
                           <p className="text-[11px] font-bold text-[#0F766E] mt-1">
                             ≈ {formatIDR(dailyFlexEstimate)}/hr untuk jajan
                           </p>
-                        )}
+                        ) : null}
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="h-2 w-full bg-stone-100 border border-[#1A1A1A] overflow-hidden">
+                        <div
+                          className={cn(
+                            'h-2 w-full border overflow-hidden',
+                            isAlertHero ? 'bg-[#FFE4E6] border-[#DC2626]' : 'bg-stone-100 border-[#1A1A1A]'
+                          )}
+                        >
                           <div
-                            className={cn('h-full transition-all duration-300', isOver ? 'bg-[#FF6B6B]' : stripeColor)}
+                            className={cn(
+                              'h-full transition-all duration-300',
+                              isAlertHero
+                                ? 'bg-[#DC2626]'
+                                : isOver
+                                ? 'bg-[#FF6B6B]'
+                                : stripeColor
+                            )}
                             style={{ width: `${percentSpent}%` }}
                           />
                         </div>
@@ -954,12 +1129,7 @@ export function Dashboard() {
           </div>
 
           {/* Active Savings Targets Widget */}
-          <div
-            className={cn(
-              'bg-white brutal-border shadow-[3px_3px_0px_#1A1A1A] p-5',
-              isAlertHero && 'survival-card-accent'
-            )}
-          >
+          <div className="bg-white brutal-border shadow-[3px_3px_0px_#1A1A1A] p-5">
             <div className="flex justify-between items-center gap-2 border-b-2 border-[#1A1A1A] pb-3 mb-4">
               <span className="text-xs font-bold uppercase tracking-widest text-[#1A1A1A] flex items-center gap-1.5 font-display">
                 <Coins className="h-4 w-4 text-[#D97706] shrink-0" /> Celengan Target
@@ -1019,12 +1189,7 @@ export function Dashboard() {
 
         {/* Right Column: Clean Recent Activity & Agenda */}
         <div className="xl:col-span-1 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4 sm:gap-6 items-start">
-          <div
-            className={cn(
-              'bg-white brutal-border shadow-[3px_3px_0px_#1A1A1A] p-5',
-              isAlertHero && 'survival-card-accent'
-            )}
-          >
+          <div className="bg-white brutal-border shadow-[3px_3px_0px_#1A1A1A] p-5">
             <div className="flex justify-between items-center gap-2 border-b-2 border-[#1A1A1A] pb-2.5 mb-3">
               <h3 className="font-display font-bold text-xs uppercase tracking-widest">Transaksi Terakhir</h3>
               <Link
@@ -1136,12 +1301,7 @@ export function Dashboard() {
           </div>
 
           {/* Upcoming Agenda & Bills Widget */}
-          <div
-            className={cn(
-              'bg-white brutal-border shadow-[3px_3px_0px_#1A1A1A] p-5',
-              isAlertHero && 'survival-card-accent'
-            )}
-          >
+          <div className="bg-white brutal-border shadow-[3px_3px_0px_#1A1A1A] p-5">
             <div className="flex justify-between items-center gap-2 border-b-2 border-[#1A1A1A] pb-2.5 mb-4">
               <h3 className="font-display font-bold text-xs uppercase tracking-widest flex items-center gap-1.5">
                 <Calendar className="h-4 w-4 shrink-0" /> Agenda & Tagihan

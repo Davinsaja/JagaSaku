@@ -78,6 +78,7 @@
   /* Flat Neo-Brutalist Survival accent */
   .survival-card-accent {
     border-color: #dc2626;
+    box-shadow: 3px 3px 0px #991b1b;
   }
 
   .pb-safe {

@@ -12,6 +12,29 @@ export const db = initializeFirestore(app, {
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
+/**
+ * Restores native `window.open` if a browser extension overwrote it with a non-function
+ * as a configurable property. Returns whether `window.open` is callable.
+ */
+export function ensureWindowOpen(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.open === 'function') return true;
+  try {
+    const proto = Object.getPrototypeOf(window) || window.Window?.prototype;
+    const protoOpen = proto?.open;
+    if (typeof protoOpen === 'function') {
+      Object.defineProperty(window, 'open', {
+        value: protoOpen.bind(window),
+        configurable: true,
+        writable: true,
+      });
+    }
+  } catch {
+    // Non-configurable override by browser extension or sandboxed environment
+  }
+  return typeof window.open === 'function';
+}
+
 // Standardize error handling to align with Firebase integration specifications
 export enum OperationType {
   CREATE = 'create',

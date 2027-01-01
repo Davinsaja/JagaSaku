@@ -240,6 +240,13 @@ export function getUrgentBills(bills: Bill[], now: Date = new Date()): { bill: B
     .sort((a, b) => a.info.daysDiff - b.info.daysDiff);
 }
 
+export function getUnpaidBills(bills: Bill[], now: Date = new Date()): { bill: Bill; info: BillDueInfo }[] {
+  return bills
+    .map((bill) => ({ bill, info: getBillDueInfo(bill, now) }))
+    .filter((item) => !item.info.isPaidThisMonth)
+    .sort((a, b) => a.info.daysDiff - b.info.daysDiff);
+}
+
 /**
  * Checks whether a bill falls due on a specific calendar date (YYYY-MM-DD).
  */

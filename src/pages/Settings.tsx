@@ -29,7 +29,6 @@ import { getCurrentCycle } from '../lib/cycleUtils';
 import { calculateAllocationsFromAmounts, formatPct, getEffectiveAllocations } from '../lib/allocationUtils';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
-import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 
 const ALLOWANCE_PRESETS = [
   { label: '+500 rb', delta: 500000 },
@@ -562,7 +561,6 @@ export function Settings() {
             <HelpCircle className="h-4 w-4 shrink-0" />
             <span>Panduan</span>
           </Link>
-          <GlobalSearchTrigger className="hidden md:inline-flex" />
         </div>
       </div>
 

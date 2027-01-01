@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { auth, googleProvider } from '../lib/firebase';
+import { auth, googleProvider, ensureWindowOpen } from '../lib/firebase';
 import {
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -107,12 +107,26 @@ export function Login({ onBack }: { onBack?: () => void }) {
   const handleGoogleSignIn = async () => {
     if (loading) return;
     resetFeedback();
+    if (!ensureWindowOpen()) {
+      setError(
+        'Jendela masuk Google diblokir oleh ekstensi browser (seperti pemblokir iklan/popup). Nonaktifkan sementara ekstensi tersebut untuk situs ini, gunakan Mode Samaran, atau masuk lewat Email & Kata Sandi di bawah.'
+      );
+      return;
+    }
     setLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
       const code = typeof err?.code === 'string' ? err.code : '';
       const rawMsg = typeof err?.message === 'string' ? err.message.slice(0, 140) : '';
+      const isWindowOpenBlocked =
+        rawMsg.toLowerCase().includes('window.open') || rawMsg.toLowerCase().includes('is not a function');
+      if (isWindowOpenBlocked) {
+        setError(
+          'Jendela masuk Google diblokir oleh ekstensi browser (seperti pemblokir iklan/popup). Nonaktifkan sementara ekstensi tersebut untuk situs ini, gunakan Mode Samaran, atau masuk lewat Email & Kata Sandi di bawah.'
+        );
+        return;
+      }
       const isUserCancelled =
         code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
       if (!isUserCancelled && import.meta.env.DEV) {

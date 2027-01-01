@@ -3,7 +3,6 @@ import { useStore } from '../store';
 import { formatIDR, cn, formatNumberWithDots, parseNumberFromDots } from '../lib/utils';
 import { Plus, Users, ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 
 export function SplitBill() {
   const { state, addSplitSession } = useStore();
@@ -47,7 +46,6 @@ export function SplitBill() {
             <Plus className="h-4 w-4 mr-1.5 shrink-0" />
             Bikin Sesi
           </button>
-          <GlobalSearchTrigger className="hidden md:inline-flex" />
         </div>
       </div>
 

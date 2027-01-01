@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { BackButton } from '../components/BackButton';
-import { GlobalSearchTrigger, useGlobalSearch } from '../components/GlobalSearchModal';
+import { useGlobalSearch } from '../components/GlobalSearchModal';
 
 interface GuideStep {
   number: string;
@@ -210,7 +210,6 @@ export function Guide() {
             </p>
           </div>
         </div>
-        <GlobalSearchTrigger className="hidden md:inline-flex" />
       </div>
 
       {/* Intro & Navigation Guide */}

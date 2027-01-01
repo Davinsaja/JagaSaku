@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
-import { cn, formatIDR } from '../lib/utils';
+import { cn } from '../lib/utils';
 import { useStore } from '../store';
-import { getUrgentBills } from '../lib/billUtils';
-import { calculateCycleSummary, evaluateSurvivalStatus } from '../lib/cycleUtils';
+import { getUnpaidBills, getUrgentBills } from '../lib/billUtils';
 import {
   Home,
   ReceiptText,
@@ -17,8 +16,6 @@ import {
   X,
   HelpCircle,
   BellRing,
-  Flame,
-  AlertTriangle,
   Search,
 } from 'lucide-react';
 import {
@@ -83,36 +80,18 @@ export function Layout() {
   const location = useLocation();
   const { state } = useStore();
   const isBillsPage = location.pathname === '/tagihan';
-  const isDashboardPage = location.pathname === '/dashboard';
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [dismissBillNotice, setDismissBillNotice] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const urgentBills = useMemo(() => getUrgentBills(state.bills), [state.bills]);
   const urgentCount = urgentBills.length;
+  const unpaidBills = useMemo(() => getUnpaidBills(state.bills), [state.bills]);
+  const unpaidCount = unpaidBills.length;
 
-  const { allowanceAmount, totalIncome, totalSpent, remaining, dailySafeBudget } = useMemo(
-    () =>
-      calculateCycleSummary(
-        state.settings.allowanceAmount,
-        state.transactions,
-        state.settings.cycleStartDate
-      ),
-    [state.settings.allowanceAmount, state.transactions, state.settings.cycleStartDate]
-  );
-
-  const survival = useMemo(
-    () =>
-      evaluateSurvivalStatus({
-        allowanceAmount,
-        totalIncome,
-        totalSpent,
-        remaining,
-        survivalThreshold: state.settings.survivalThreshold,
-      }),
-    [allowanceAmount, totalIncome, totalSpent, remaining, state.settings.survivalThreshold]
-  );
-  const { isDeficit, isAlertMode, isConfigWarning } = survival;
+  useEffect(() => {
+    setDismissBillNotice(false);
+  }, [unpaidCount]);
 
   const currentPageTitle =
     routeTitles[location.pathname] ||
@@ -151,53 +130,19 @@ export function Layout() {
         isSearchOpen,
       }}
     >
-      <div
-        className={cn(
-          'min-h-dvh text-[#1A1A1A] font-sans pb-24 md:pb-0 md:pl-60 lg:pl-64 flex flex-col',
-          isAlertMode ? 'bg-[#FFF1F2]' : 'bg-[#FDFCF8]'
-        )}
-      >
+      <div className="min-h-dvh bg-[#FDFCF8] text-[#1A1A1A] font-sans pb-24 md:pb-0 md:pl-60 lg:pl-64 flex flex-col">
       {/* Mobile Sticky Header (minimalist, single-line) */}
-      <header
-        className={cn(
-          'md:hidden flex justify-between items-center px-3.5 h-14 border-b-2 sticky top-0 z-30',
-          isAlertMode
-            ? 'bg-[#FFE4E6] border-[#DC2626]'
-            : 'bg-white border-[#1A1A1A]'
-        )}
-      >
+      <header className="md:hidden flex justify-between items-center px-3.5 h-14 border-b-2 bg-white border-[#1A1A1A] sticky top-0 z-30">
         <div className="flex items-center gap-2 min-w-0">
           <NavLink
             to="/dashboard"
-            className={cn(
-              'text-xs font-display font-bold tracking-tight px-2.5 py-1 brutal-border whitespace-nowrap shrink-0',
-              isAlertMode ? 'bg-[#DC2626] text-white' : 'bg-[#FFE66D] text-[#1A1A1A]'
-            )}
+            className="text-xs font-display font-bold tracking-tight px-2.5 py-1 brutal-border bg-[#FFE66D] text-[#1A1A1A] whitespace-nowrap shrink-0"
           >
             JagaSaku
           </NavLink>
           <span className="text-xs font-bold text-stone-700 leading-tight truncate">
             {currentPageTitle}
           </span>
-          {(isAlertMode || isConfigWarning) &&
-            (isConfigWarning ? (
-              <Link
-                to="/pengaturan#survival"
-                title="Ambang survival disetel >= uang bulanan"
-                className="inline-flex items-center gap-1 bg-[#FFE66D] text-[#1A1A1A] border border-[#1A1A1A] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide shrink-0 whitespace-nowrap"
-              >
-                <AlertTriangle className="h-2.5 w-2.5 text-[#1A1A1A] shrink-0" />
-                <span>Cek Ambang</span>
-              </Link>
-            ) : (
-              <span
-                title={survival.badgeLabel}
-                className="inline-flex items-center gap-1 bg-[#DC2626] text-white border border-[#1A1A1A] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide shrink-0 whitespace-nowrap"
-              >
-                <Flame className="h-2.5 w-2.5 text-[#FFE66D] shrink-0" />
-                <span>{survival.shortLabel}</span>
-              </span>
-            ))}
         </div>
         <div className="flex items-center shrink-0">
           <GlobalSearchTrigger />
@@ -205,18 +150,8 @@ export function Layout() {
       </header>
 
       {/* Desktop Sidebar */}
-      <aside
-        className={cn(
-          'hidden md:flex flex-col w-60 lg:w-64 fixed inset-y-0 left-0 border-r-2 z-40 transition-colors',
-          isAlertMode ? 'bg-[#FFF5F5] border-[#DC2626]' : 'bg-white border-[#1A1A1A]'
-        )}
-      >
-        <div
-          className={cn(
-            'px-5 py-4 border-b-2',
-            isAlertMode ? 'border-[#DC2626]' : 'border-[#1A1A1A]'
-          )}
-        >
+      <aside className="hidden md:flex flex-col w-60 lg:w-64 fixed inset-y-0 left-0 border-r-2 bg-white border-[#1A1A1A] z-40 transition-colors">
+        <div className="px-5 py-4 border-b-2 border-[#1A1A1A]">
           <NavLink to="/dashboard" className="block">
             <h1 className="text-2xl font-display font-bold tracking-tight text-[#1A1A1A]">
               JagaSaku
@@ -243,40 +178,6 @@ export function Layout() {
           </button>
         </div>
 
-        {(isAlertMode || isConfigWarning) && (
-          <div className="px-4 pt-4">
-            {isConfigWarning ? (
-              <Link
-                to="/pengaturan#survival"
-                className="block bg-[#FFE66D] text-[#1A1A1A] border-2 border-[#1A1A1A] shadow-[3px_3px_0px_#1A1A1A] px-3 py-2.5 hover:bg-[#ffdf4d] transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <AlertTriangle className="h-3.5 w-3.5 text-[#1A1A1A] shrink-0" />
-                    <span>Cek Ambang</span>
-                  </span>
-                  <span className="underline underline-offset-2 font-display">Ubah</span>
-                </div>
-              </Link>
-            ) : (
-              <Link
-                to="/dashboard"
-                className="block bg-[#DC2626] text-white border-2 border-[#1A1A1A] shadow-[3px_3px_0px_#1A1A1A] px-3 py-2.5 tabular-nums hover:bg-[#b91c1c] transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Flame className="h-3.5 w-3.5 text-[#FFE66D] shrink-0" />
-                    <span>{survival.badgeLabel}</span>
-                  </span>
-                  <span className="text-[#FFE66D] font-display">
-                    {isDeficit ? 'Batas Rp 0/hr' : `Maks ${formatIDR(dailySafeBudget)}/hr`}
-                  </span>
-                </div>
-              </Link>
-            )}
-          </div>
-        )}
-
         <nav aria-label="Navigasi utama" className="flex-1 px-4 py-4 space-y-4 overflow-y-auto">
           {navGroups.map((group) => (
             <div key={group.label} className="space-y-1">
@@ -291,30 +192,24 @@ export function Layout() {
                     cn(
                       'flex items-center px-3 py-2 text-sm font-bold border-2 transition-all whitespace-nowrap',
                       isActive
-                        ? isAlertMode
-                          ? 'bg-[#DC2626] text-white border-[#1A1A1A] translate-x-0.5 shadow-[2px_2px_0px_#1A1A1A]'
-                          : 'bg-[#FFE66D] border-[#1A1A1A] translate-x-0.5 shadow-[2px_2px_0px_#1A1A1A]'
-                        : isAlertMode
-                        ? 'bg-white border-transparent hover:border-[#DC2626] hover:bg-[#FFE4E6]/50'
+                        ? 'bg-[#FFE66D] border-[#1A1A1A] translate-x-0.5 shadow-[2px_2px_0px_#1A1A1A]'
                         : 'bg-white border-transparent hover:border-[#1A1A1A] hover:bg-stone-50'
                     )
                   }
                 >
-                  {({ isActive }) => (
+                  {() => (
                     <>
-                      <item.icon
-                        className={cn(
-                          'mr-2.5 h-4 w-4 shrink-0',
-                          isActive && isAlertMode ? 'text-[#FFE66D]' : 'text-[#1A1A1A]'
-                        )}
-                      />
+                      <item.icon className="mr-2.5 h-4 w-4 shrink-0 text-[#1A1A1A]" />
                       <span className="flex-1">{item.name}</span>
-                      {item.path === '/tagihan' && urgentCount > 0 && (
+                      {item.path === '/tagihan' && unpaidCount > 0 && (
                         <span
-                          aria-label={`${urgentCount} tagihan segera jatuh tempo`}
-                          className="ml-2 min-w-[20px] h-5 px-1.5 bg-[#FF6B6B] text-white border border-[#1A1A1A] text-[10px] font-bold flex items-center justify-center tabular-nums"
+                          aria-label={`${unpaidCount} tagihan belum lunas`}
+                          className={cn(
+                            'ml-2 min-w-[20px] h-5 px-1.5 border border-[#1A1A1A] text-[10px] font-bold flex items-center justify-center tabular-nums',
+                            urgentCount > 0 ? 'bg-[#FF6B6B] text-white' : 'bg-[#FFE66D] text-[#1A1A1A]'
+                          )}
                         >
-                          {urgentCount}
+                          {unpaidCount}
                         </span>
                       )}
                     </>
@@ -328,47 +223,31 @@ export function Layout() {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col max-w-7xl w-full mx-auto p-3 sm:p-5 md:p-6 lg:p-8 overflow-x-clip">
-        {(isAlertMode || isConfigWarning) && !isDashboardPage &&
-          (isConfigWarning ? (
-            <Link
-              to="/pengaturan#survival"
-              role="status"
-              className="mb-3.5 sm:mb-4 bg-[#FFE66D] text-[#1A1A1A] border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold hover:bg-[#ffdf4d] transition-colors"
-            >
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <AlertTriangle className="h-3.5 w-3.5 text-[#1A1A1A] shrink-0" />
-                <span className="truncate">Ambang disetel ≥ uang bulanan</span>
-              </span>
-              <span className="underline underline-offset-2 whitespace-nowrap shrink-0">
-                Ubah Ambang
-              </span>
-            </Link>
-          ) : (
-            <Link
-              to="/dashboard"
-              role="status"
-              className="mb-3.5 sm:mb-4 bg-[#DC2626] text-white border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold tabular-nums hover:bg-[#b91c1c] transition-colors"
-            >
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <Flame className="h-3.5 w-3.5 text-[#FFE66D] shrink-0" />
-                <span>{isDeficit ? `Minus ${formatIDR(Math.abs(remaining))}` : 'Mode Survival'}</span>
-              </span>
-              <span className="text-[#FFE66D] whitespace-nowrap shrink-0">
-                {isDeficit ? 'Batas Rp 0/hr' : `Maks ${formatIDR(dailySafeBudget)}/hr`}
-              </span>
-            </Link>
-          ))}
-        {urgentCount > 0 && !isBillsPage && !dismissBillNotice && (
+        {unpaidCount > 0 && !isBillsPage && !dismissBillNotice && (
           <div
             role="alert"
-            className="mb-3.5 sm:mb-4 bg-[#FFE66D]/45 border-2 border-[#1A1A1A] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs font-bold text-[#1A1A1A]"
+            className={cn(
+              'mb-3.5 sm:mb-4 border-2 border-[#1A1A1A] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs font-bold text-[#1A1A1A]',
+              urgentCount > 0 ? 'bg-[#FFE4E6] border-[#DC2626]' : 'bg-[#FFE66D]/45'
+            )}
           >
             <div className="flex items-start sm:items-center gap-2 min-w-0">
-              <BellRing className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5 sm:mt-0" />
+              <BellRing
+                className={cn(
+                  'h-4 w-4 shrink-0 mt-0.5 sm:mt-0',
+                  urgentCount > 0 ? 'text-[#DC2626]' : 'text-[#1A1A1A]'
+                )}
+              />
               <span className="leading-snug">
                 {urgentCount === 1
-                  ? `${urgentBills[0].bill.name} ${urgentBills[0].info.statusLabel.toLowerCase()}.`
-                  : `${urgentCount} tagihan mendekati / lewat jatuh tempo.`}
+                  ? `${urgentBills[0].bill.name} ${urgentBills[0].info.statusLabel.toLowerCase()}${
+                      unpaidCount > 1 ? ` (+${unpaidCount - 1} tagihan lain belum lunas)` : ''
+                    }.`
+                  : urgentCount > 1
+                  ? `${urgentCount} tagihan segera jatuh tempo (${unpaidCount} belum lunas).`
+                  : unpaidCount === 1
+                  ? `1 tagihan belum lunas: ${unpaidBills[0].bill.name} (${unpaidBills[0].info.statusLabel.toLowerCase()}).`
+                  : `${unpaidCount} tagihan belum lunas (${unpaidBills[0].bill.name} ${unpaidBills[0].info.statusLabel.toLowerCase()}).`}
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -397,10 +276,7 @@ export function Layout() {
       {/* Mobile Bottom Nav (5 items, >=44px touch targets) */}
       <nav
         aria-label="Navigasi bawah"
-        className={cn(
-          'md:hidden fixed bottom-0 inset-x-0 border-t-2 z-30 pb-safe transition-colors',
-          isAlertMode ? 'bg-[#FFF5F5] border-[#DC2626]' : 'bg-white border-[#1A1A1A]'
-        )}
+        className="md:hidden fixed bottom-0 inset-x-0 border-t-2 bg-white border-[#1A1A1A] z-30 pb-safe transition-colors"
       >
         <div className="grid grid-cols-5 items-center h-16">
           {mobileNavItems.map((item) => {
@@ -416,8 +292,6 @@ export function Layout() {
                         'absolute -top-5 flex items-center justify-center h-12 w-12 rounded-full brutal-border shadow-[2px_2px_0px_#1A1A1A] transition-transform',
                         isActive
                           ? 'scale-105 bg-[#10B981] text-white'
-                          : isAlertMode
-                          ? 'bg-[#DC2626] text-white ring-2 ring-[#FFE66D] hover:scale-105 active:scale-95'
                           : 'bg-[#FFE66D] hover:scale-105 active:scale-95 text-[#1A1A1A]'
                       )
                     }
@@ -437,11 +311,7 @@ export function Layout() {
                 className={({ isActive }) =>
                   cn(
                     'flex flex-col items-center justify-center h-full min-h-[44px] gap-1 transition-colors',
-                    isActive
-                      ? isAlertMode
-                        ? 'text-[#DC2626] bg-[#DC2626]/10'
-                        : 'text-[#1A1A1A] bg-[#FFE66D]/25'
-                      : 'text-stone-500 hover:text-[#1A1A1A]'
+                    isActive ? 'text-[#1A1A1A] bg-[#FFE66D]/25' : 'text-stone-500 hover:text-[#1A1A1A]'
                   )
                 }
               >
@@ -449,12 +319,15 @@ export function Layout() {
                   <>
                     <span className="relative">
                       <item.icon className={cn('h-5 w-5', isActive ? 'stroke-[2.5px] text-[#1A1A1A]' : 'stroke-2')} />
-                      {item.path === '/tagihan' && urgentCount > 0 && (
+                      {item.path === '/tagihan' && unpaidCount > 0 && (
                         <span
-                          aria-label={`${urgentCount} tagihan segera jatuh tempo`}
-                          className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 bg-[#FF6B6B] text-white border border-[#1A1A1A] text-[9px] font-bold flex items-center justify-center tabular-nums leading-none"
+                          aria-label={`${unpaidCount} tagihan belum lunas`}
+                          className={cn(
+                            'absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 border border-[#1A1A1A] text-[9px] font-bold flex items-center justify-center tabular-nums leading-none',
+                            urgentCount > 0 ? 'bg-[#FF6B6B] text-white' : 'bg-[#FFE66D] text-[#1A1A1A]'
+                          )}
                         >
-                          {urgentCount}
+                          {unpaidCount}
                         </span>
                       )}
                     </span>

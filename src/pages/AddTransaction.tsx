@@ -131,6 +131,18 @@ export function AddTransaction() {
     [projectedRemaining, cycleSummary.effectiveDaysRemaining]
   );
 
+  const isExceedingBalance =
+    txType === 'expense' &&
+    Number.isFinite(parsedAmount) &&
+    parsedAmount > 0 &&
+    parsedAmount > cycleSummary.remaining &&
+    projectedRemaining < 0;
+
+  const excessOverRemaining = isExceedingBalance
+    ? Math.max(1, parsedAmount - Math.max(0, cycleSummary.remaining))
+    : 0;
+  const projectedDeficitAbs = isExceedingBalance ? Math.abs(projectedRemaining) : 0;
+
   const todayTxs = useMemo(() => {
     const todayStr = new Date().toDateString();
     return state.transactions.filter((t) => new Date(t.date).toDateString() === todayStr);
@@ -321,7 +333,9 @@ export function AddTransaction() {
                   aria-invalid={Boolean(errors.amount)}
                   className={cn(
                     'w-full h-12 sm:h-14 bg-white border-2 border-[#1A1A1A] pl-10 pr-10 text-lg sm:text-2xl font-display font-bold text-[#1A1A1A] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#FFE66D] transition-all',
-                    errors.amount && 'border-[#DC2626] bg-[#FF6B6B]/5 focus:ring-[#FF6B6B]'
+                    errors.amount
+                      ? 'border-[#DC2626] bg-[#FF6B6B]/5 focus:ring-[#FF6B6B]'
+                      : isExceedingBalance && 'border-[#DC2626] bg-[#FFFBEB] focus:ring-[#FFE66D]'
                   )}
                   placeholder="0"
                 />
@@ -341,6 +355,20 @@ export function AddTransaction() {
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span>{errors.amount}</span>
                 </p>
+              )}
+
+              {!errors.amount && isExceedingBalance && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="bg-[#FFE66D] border-2 border-[#DC2626] shadow-[2px_2px_0px_#1A1A1A] px-3 py-2 flex items-start gap-2 text-xs font-bold text-[#1A1A1A] leading-snug tabular-nums"
+                >
+                  <AlertTriangle className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5" />
+                  <span>
+                    Pengeluaran ini melebihi sisa saldo sebesar Rp{formatNumberWithDots(excessOverRemaining)}. Saldo kamu akan menjadi{' '}
+                    <span className="text-[#DC2626]">-Rp{formatNumberWithDots(projectedDeficitAbs)}</span>.
+                  </span>
+                </div>
               )}
 
               {/* Balanced 4-col Quick Nominal Buttons */}
@@ -547,7 +575,12 @@ export function AddTransaction() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full min-h-[48px] sm:min-h-[54px] py-3 bg-[#1A1A1A] text-white font-bold text-sm sm:text-base uppercase tracking-wider brutal-border hover:bg-black active:scale-[0.99] transition-all shadow-[3px_3px_0px_#FFE66D] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 inline-flex items-center justify-center gap-2 cursor-pointer"
+              className={cn(
+                'w-full min-h-[48px] sm:min-h-[54px] py-3 font-bold text-sm sm:text-base uppercase tracking-wider brutal-border active:scale-[0.99] transition-all shadow-[3px_3px_0px_#FFE66D] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 inline-flex items-center justify-center gap-2 cursor-pointer',
+                isExceedingBalance
+                  ? 'bg-[#DC2626] text-white hover:bg-[#b91c1c]'
+                  : 'bg-[#1A1A1A] text-white hover:bg-black'
+              )}
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin shrink-0" />}
               <span>
@@ -555,6 +588,8 @@ export function AddTransaction() {
                   ? 'Menyimpan...'
                   : txType === 'income'
                   ? 'Simpan Pemasukan'
+                  : isExceedingBalance
+                  ? 'Tetap Simpan'
                   : 'Simpan Pengeluaran'}
               </span>
             </button>

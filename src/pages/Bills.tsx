@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { Bill, BillCycleType } from '../types';
 import { formatIDR, cn, formatNumberWithDots, parseNumberFromDots } from '../lib/utils';
-import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 import {
   getBillDueInfo,
   getUrgentBills,
@@ -148,9 +147,14 @@ export function Bills() {
     [state.bills, now]
   );
 
-  const unpaidCount = useMemo(
-    () => billItemsWithInfo.filter((x) => !x.info.isPaidThisMonth).length,
+  const unpaidBills = useMemo(
+    () => billItemsWithInfo.filter((x) => !x.info.isPaidThisMonth),
     [billItemsWithInfo]
+  );
+  const unpaidCount = unpaidBills.length;
+  const unpaidTotal = useMemo(
+    () => unpaidBills.reduce((sum, item) => sum + item.bill.amount, 0),
+    [unpaidBills]
   );
   const paidCount = useMemo(
     () => billItemsWithInfo.filter((x) => x.info.isPaidThisMonth).length,
@@ -377,12 +381,11 @@ export function Bills() {
             {isAdding ? <X className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
             <span>{isAdding ? 'Tutup' : 'Tambah'}</span>
           </button>
-          <GlobalSearchTrigger className="hidden md:inline-flex" />
         </div>
       </div>
 
-      {/* Compact Urgent Due-Date Alert */}
-      {urgentBills.length > 0 && (
+      {/* Compact Urgent / Unpaid Bills Notification */}
+      {urgentBills.length > 0 ? (
         <div
           role="alert"
           className="bg-[#FF6B6B]/15 border-2 border-[#FF6B6B] shadow-[2px_2px_0px_#1A1A1A] px-3 py-2.5 flex items-center gap-2.5"
@@ -394,6 +397,11 @@ export function Bills() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display font-bold text-xs sm:text-sm text-[#1A1A1A] leading-snug">
                 {urgentBills.length} perlu segera dibayar
+                {unpaidCount > urgentBills.length && (
+                  <span className="font-semibold text-stone-600">
+                    {' '}({unpaidCount} total belum lunas)
+                  </span>
+                )}
               </h2>
               <span className="text-xs font-display font-bold text-[#DC2626] tabular-nums whitespace-nowrap shrink-0">
                 {formatIDR(urgentTotal)}
@@ -412,7 +420,40 @@ export function Bills() {
             </p>
           </div>
         </div>
-      )}
+      ) : unpaidCount > 0 ? (
+        <div
+          role="status"
+          className="bg-[#FFE66D]/35 border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] px-3 py-2.5 flex items-center gap-2.5"
+        >
+          <div className="h-8 w-8 bg-[#FFE66D] border-2 border-[#1A1A1A] flex items-center justify-center shrink-0">
+            <BellRing className="h-4 w-4 text-[#1A1A1A]" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display font-bold text-xs sm:text-sm text-[#1A1A1A] leading-snug">
+                {unpaidCount} tagihan belum lunas
+              </h2>
+              <span className="text-xs font-display font-bold text-[#1A1A1A] tabular-nums whitespace-nowrap shrink-0">
+                {formatIDR(unpaidTotal)}
+              </span>
+            </div>
+            <p className="text-[11px] font-medium text-stone-700 leading-snug break-words mt-0.5">
+              {unpaidBills.slice(0, 3).map((item, idx) => (
+                <React.Fragment key={item.bill.id}>
+                  {idx > 0 && <span className="mx-1 text-stone-400">·</span>}
+                  <span className="font-bold text-[#1A1A1A]">{item.bill.name}</span>{' '}
+                  <span className="text-stone-600 font-semibold tabular-nums">
+                    ({item.info.nextDateLabel} · {item.info.statusLabel.toLowerCase()})
+                  </span>
+                </React.Fragment>
+              ))}
+              {unpaidBills.length > 3 && (
+                <span className="text-stone-600 font-semibold"> +{unpaidBills.length - 3} lainnya</span>
+              )}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Add Bill Form */}
       {isAdding && (

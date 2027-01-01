@@ -4,7 +4,6 @@ import { useStore } from '../store';
 import { SavingsTarget } from '../types';
 import { formatIDR, formatNumberWithDots, parseNumberFromDots, cn } from '../lib/utils';
 import { formatPct, getEffectiveAllocations } from '../lib/allocationUtils';
-import { GlobalSearchTrigger } from '../components/GlobalSearchModal';
 import {
   Target,
   Calendar,
@@ -246,7 +245,6 @@ export function Savings() {
             <Plus className="h-4 w-4 text-[#1A1A1A] stroke-[2.5] shrink-0" />
             <span>Buat Target Baru</span>
           </button>
-          <GlobalSearchTrigger className="hidden md:inline-flex" />
         </div>
       </div>
 

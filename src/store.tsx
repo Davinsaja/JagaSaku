@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, AppSettings, Transaction, Bill, SplitSession, SavingsTarget, CalendarEvent } from './types';
-import { auth, db, googleProvider, OperationType, handleFirestoreError } from './lib/firebase';
+import { auth, db, googleProvider, ensureWindowOpen, OperationType, handleFirestoreError } from './lib/firebase';
 import {
   onAuthStateChanged,
   User,
@@ -901,6 +901,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (isStaleSession || options?.password) {
         if (isGoogleUser) {
+          if (!ensureWindowOpen()) {
+            throw new Error(
+              'Jendela verifikasi Google diblokir oleh ekstensi browser. Nonaktifkan sementara pemblokir popup/iklan atau gunakan Mode Samaran.'
+            );
+          }
           await reauthenticateWithPopup(u, googleProvider);
         } else if (isPasswordUser && u.email) {
           if (!options?.password) {
@@ -922,6 +927,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       if (error?.code === 'auth/popup-closed-by-user' || error?.code === 'auth/cancelled-popup-request') {
         throw new Error('Verifikasi Google dibatalkan. Akun dan data kamu tetap aman.');
+      }
+      if (typeof error?.message === 'string' && error.message.toLowerCase().includes('window.open')) {
+        throw new Error(
+          'Jendela verifikasi Google diblokir oleh ekstensi browser. Nonaktifkan sementara pemblokir popup/iklan atau gunakan Mode Samaran.'
+        );
       }
       if (error?.code === 'auth/wrong-password' || error?.code === 'auth/invalid-credential') {
         throw new Error('Kata sandi tidak cocok. Akun dan data kamu tetap aman.');

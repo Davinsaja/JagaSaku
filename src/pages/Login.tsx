@@ -70,7 +70,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
       case 'auth/weak-password':
         return 'Kata sandi minimal 8 karakter.';
       case 'auth/too-many-requests':
-        return 'Terlalu banyak percobaan. Tunggu sebentar sebelum mencoba lagi.';
+        return 'Terlalu banyak percobaan dalam waktu singkat. Tunggu beberapa menit sebelum mencoba lagi, dan cek email paling baru di Kotak Masuk atau Spam.';
       case 'auth/popup-closed-by-user':
         return 'Jendela masuk Google ditutup sebelum selesai.';
       case 'auth/popup-blocked':
@@ -86,6 +86,8 @@ export function Login({ onBack }: { onBack?: () => void }) {
         return 'Kunci API Firebase tidak valid atau belum mengizinkan domain ini.';
       case 'auth/requests-from-referer-blocked':
         return 'Domain ini diblokir oleh pembatasan HTTP referrer pada API Key di Google Cloud Console.';
+      case 'auth/internal-error':
+        return 'Terjadi error internal dari layanan Google/Firebase (auth/internal-error). Pastikan Google Sign-In aktif dan popup tidak diblokir browser.';
       case 'auth/network-request-failed':
         return 'Koneksi internet bermasalah. Pastikan terhubung lalu coba lagi.';
       default: {
@@ -95,6 +97,13 @@ export function Login({ onBack }: { onBack?: () => void }) {
     }
   };
 
+  const getContinueSettings = () => {
+    if (typeof window !== 'undefined' && window.location.origin.startsWith('http')) {
+      return { url: window.location.origin };
+    }
+    return undefined;
+  };
+
   const handleGoogleSignIn = async () => {
     if (loading) return;
     resetFeedback();
@@ -102,10 +111,11 @@ export function Login({ onBack }: { onBack?: () => void }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
-      if (import.meta.env.DEV) {
-        console.error('Google Sign-In error:', err?.code, err?.message);
-      }
-      setError(mapAuthError(err?.code, 'Gagal masuk menggunakan Google.'));
+      const code = typeof err?.code === 'string' ? err.code : '';
+      const rawMsg = typeof err?.message === 'string' ? err.message.slice(0, 140) : '';
+      console.error('Google Sign-In error:', code || 'no-code', rawMsg || err);
+      const mapped = mapAuthError(code || undefined, 'Gagal masuk menggunakan Google.');
+      setError(!code && rawMsg ? `${mapped} (${rawMsg})` : mapped);
     } finally {
       setLoading(false);
     }
@@ -145,20 +155,38 @@ export function Login({ onBack }: { onBack?: () => void }) {
       if (view === 'login') {
         const userCred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
         if (!userCred.user.emailVerified) {
-          await sendEmailVerification(userCred.user);
+          const actionSettings = getContinueSettings();
+          try {
+            await sendEmailVerification(userCred.user, actionSettings);
+          } catch (verifyErr: any) {
+            if (verifyErr?.code === 'auth/unauthorized-continue-uri') {
+              await sendEmailVerification(userCred.user);
+            } else {
+              throw verifyErr;
+            }
+          }
           await auth.signOut();
           setError(
-            'Email belum diverifikasi. Tautan verifikasi baru sudah dikirim ke kotak masuk atau folder spam kamu.'
+            'Email belum diverifikasi. Tautan verifikasi baru sudah dikirim — cek Kotak Masuk atau Spam (klik "Bukan spam" dulu agar tautan bisa ditekan).'
           );
           return;
         }
       } else if (view === 'signup') {
         const userCred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
         try {
-          await sendEmailVerification(userCred.user);
+          const actionSettings = getContinueSettings();
+          try {
+            await sendEmailVerification(userCred.user, actionSettings);
+          } catch (verifyErr: any) {
+            if (verifyErr?.code === 'auth/unauthorized-continue-uri') {
+              await sendEmailVerification(userCred.user);
+            } else {
+              throw verifyErr;
+            }
+          }
           await auth.signOut();
           setSuccess(
-            'Akun berhasil dibuat. Cek kotak masuk atau spam email kamu untuk verifikasi sebelum masuk.'
+            'Akun berhasil dibuat. Cek Kotak Masuk atau Spam (tandai "Bukan spam" dulu jika masuk Spam agar tautan verifikasi bisa diklik).'
           );
           setView('login');
           setPassword('');
@@ -193,8 +221,19 @@ export function Login({ onBack }: { onBack?: () => void }) {
 
     setLoading(true);
     try {
-      await sendPasswordResetEmail(auth, trimmedEmail);
-      setSuccess('Tautan atur ulang kata sandi telah dikirim. Periksa kotak masuk email kamu.');
+      const actionSettings = getContinueSettings();
+      try {
+        await sendPasswordResetEmail(auth, trimmedEmail, actionSettings);
+      } catch (resetErr: any) {
+        if (resetErr?.code === 'auth/unauthorized-continue-uri') {
+          await sendPasswordResetEmail(auth, trimmedEmail);
+        } else {
+          throw resetErr;
+        }
+      }
+      setSuccess(
+        'Tautan atur ulang kata sandi telah dikirim. Cek Kotak Masuk atau folder Spam (klik "Bukan spam" dulu agar tautan aktif, dan selalu gunakan email paling baru).'
+      );
       setView('login');
     } catch (err: any) {
       setError(mapAuthError(err?.code, 'Gagal mengirim tautan atur ulang kata sandi.'));

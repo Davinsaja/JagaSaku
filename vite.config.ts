@@ -3,9 +3,31 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
 
+function resolveSiteOrigin(): string {
+  const raw =
+    process.env.VITE_SITE_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '') ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '') ||
+    process.env.APP_URL ||
+    'https://jaga-saku.vercel.app';
+  return raw.replace(/\/+$/, '');
+}
+
 export default defineConfig(() => {
+  const siteOrigin = resolveSiteOrigin();
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'jagasaku-og-origin',
+        transformIndexHtml(html) {
+          return html.replace(/https:\/\/jaga-saku\.vercel\.app/g, siteOrigin);
+        },
+      },
+    ],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

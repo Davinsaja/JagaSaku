@@ -73,10 +73,25 @@ export function Login({ onBack }: { onBack?: () => void }) {
         return 'Terlalu banyak percobaan. Tunggu sebentar sebelum mencoba lagi.';
       case 'auth/popup-closed-by-user':
         return 'Jendela masuk Google ditutup sebelum selesai.';
+      case 'auth/popup-blocked':
+        return 'Popup masuk Google diblokir oleh browser. Izinkan popup untuk situs ini lalu coba lagi.';
+      case 'auth/cancelled-popup-request':
+        return 'Permintaan masuk Google dibatalkan. Silakan tekan tombol sekali saja lalu tunggu popup terbuka.';
+      case 'auth/unauthorized-domain':
+        return 'Domain ini belum diizinkan di Firebase Authentication → Authorized domains.';
+      case 'auth/operation-not-allowed':
+        return 'Metode login Google belum diaktifkan di Firebase Authentication → Sign-in method.';
+      case 'auth/invalid-api-key':
+      case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+        return 'Kunci API Firebase tidak valid atau belum mengizinkan domain ini.';
+      case 'auth/requests-from-referer-blocked':
+        return 'Domain ini diblokir oleh pembatasan HTTP referrer pada API Key di Google Cloud Console.';
       case 'auth/network-request-failed':
         return 'Koneksi internet bermasalah. Pastikan terhubung lalu coba lagi.';
-      default:
-        return fallback || 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
+      default: {
+        const base = fallback || 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
+        return code ? `${base} (${code})` : base;
+      }
     }
   };
 
@@ -87,6 +102,9 @@ export function Login({ onBack }: { onBack?: () => void }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
+      if (import.meta.env.DEV) {
+        console.error('Google Sign-In error:', err?.code, err?.message);
+      }
       setError(mapAuthError(err?.code, 'Gagal masuk menggunakan Google.'));
     } finally {
       setLoading(false);
@@ -145,8 +163,9 @@ export function Login({ onBack }: { onBack?: () => void }) {
           setView('login');
           setPassword('');
           setConfirmPassword('');
-        } catch {
-          setSuccess('Akun berhasil dibuat, namun tautan verifikasi otomatis gagal dikirim.');
+        } catch (verifyErr: any) {
+          const code = verifyErr?.code ? ` (${verifyErr.code})` : '';
+          setSuccess(`Akun berhasil dibuat, namun tautan verifikasi otomatis gagal dikirim${code}.`);
           setView('login');
         }
       }

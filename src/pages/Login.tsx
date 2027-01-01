@@ -519,7 +519,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                       aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                       className="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-stone-600 hover:text-[#1A1A1A] cursor-pointer"
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      {showPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                     </button>
                   </div>
                   {fieldErrors.password && (
@@ -567,9 +567,9 @@ export function Login({ onBack }: { onBack?: () => void }) {
                         className="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-stone-600 hover:text-[#1A1A1A] cursor-pointer"
                       >
                         {showConfirmPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
                           <Eye className="h-4 w-4" />
+                        ) : (
+                          <EyeOff className="h-4 w-4" />
                         )}
                       </button>
                     </div>

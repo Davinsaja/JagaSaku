@@ -24,8 +24,6 @@ import {
   RotateCcw,
   TrendingUp,
   TrendingDown,
-  Clock,
-  Calendar,
   ChevronRight,
 } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
@@ -35,9 +33,6 @@ import {
   parseNumberFromDots,
   formatTxTime,
   formatTxDateShort,
-  toLocalDateInputValue,
-  toLocalTimeInputValue,
-  combineLocalDateAndTimeToISO,
   cn,
 } from '../lib/utils';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
@@ -92,12 +87,10 @@ export function AddTransaction() {
   const [desc, setDesc] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>(initialType === 'income' ? 'pemasukan' : initialPos);
   const [tag, setTag] = useState<string>(initialType === 'income' ? 'Gaji' : 'Makan');
-  const [dateInput, setDateInput] = useState(() => toLocalDateInputValue());
-  const [timeInput, setTimeInput] = useState(() => toLocalTimeInputValue());
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{ amount?: string; date?: string }>({});
+  const [errors, setErrors] = useState<{ amount?: string }>({});
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastFeedback | null>(null);
 
@@ -109,7 +102,6 @@ export function AddTransaction() {
   const [isDeletingTx, setIsDeletingTx] = useState(false);
 
   const amountRef = useRef<HTMLInputElement>(null);
-  const dateRef = useRef<HTMLInputElement>(null);
   const hasSubmittedRef = useRef(false);
 
   const hasUnsavedInput =
@@ -348,8 +340,6 @@ export function AddTransaction() {
     setEditingTx(null);
     setAmount('');
     setDesc('');
-    setDateInput(toLocalDateInputValue());
-    setTimeInput(toLocalTimeInputValue());
     setErrors({});
     setSubmitNotice(null);
     if (!preserveType) {
@@ -361,9 +351,6 @@ export function AddTransaction() {
 
   const handleStartEdit = (tx: Transaction) => {
     const isIncome = isIncomeTransaction(tx);
-    const parsedDate = new Date(tx.date);
-    const validDate = !Number.isNaN(parsedDate.getTime()) ? parsedDate : new Date();
-
     setEditingTx(tx);
     setTxType(isIncome ? 'income' : 'expense');
     setAmount(formatNumberWithDots(tx.amount));
@@ -376,8 +363,6 @@ export function AddTransaction() {
       txTag ||
         (isIncome ? 'Gaji' : 'Makan')
     );
-    setDateInput(toLocalDateInputValue(validDate));
-    setTimeInput(tx.date.includes('T') ? toLocalTimeInputValue(validDate) : '12:00');
     setErrors({});
     setSubmitNotice(null);
 
@@ -391,33 +376,17 @@ export function AddTransaction() {
     e.preventDefault();
     if (isSubmitting) return;
 
-    const nextErrors: { amount?: string; date?: string } = {};
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      nextErrors.amount = 'Nominal wajib diisi lebih dari Rp 0.';
-    }
-    if (!dateInput) {
-      nextErrors.date = 'Tanggal wajib dipilih untuk hitungan harian & mingguan.';
-    }
-
-    if (nextErrors.amount || nextErrors.date) {
-      setErrors(nextErrors);
-      const missingLabels = [
-        nextErrors.amount ? 'Nominal' : null,
-        nextErrors.date ? 'Tanggal' : null,
-      ].filter(Boolean);
-      setSubmitNotice(`Lengkapi ${missingLabels.join(' & ')} bertanda * terlebih dahulu.`);
-      if (nextErrors.amount) {
-        focusField(amountRef.current);
-      } else {
-        focusField(dateRef.current);
-      }
+      setErrors({ amount: 'Nominal wajib diisi lebih dari Rp 0.' });
+      setSubmitNotice('Lengkapi Nominal bertanda * terlebih dahulu.');
+      focusField(amountRef.current);
       return;
     }
 
     const trimmedDesc = desc.trim();
     const finalDescription = trimmedDesc || tag || (txType === 'income' ? 'Pemasukan' : 'Pengeluaran');
-    const finalIsoDate = combineLocalDateAndTimeToISO(dateInput, timeInput);
     const wasEditing = editingTx;
+    const finalIsoDate = wasEditing ? wasEditing.date : new Date().toISOString();
 
     setSubmitNotice(null);
     setIsSubmitting(true);
@@ -911,52 +880,6 @@ export function AddTransaction() {
                   }
                 />
               </div>
-
-              {/* 5. Tanggal (Wajib) & Jam (Otomatis, bisa diubah) */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <label htmlFor="tx-date" className="text-xs font-bold text-[#1A1A1A] flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-stone-600 shrink-0" />
-                    <span>
-                      Tanggal <span className="text-[#DC2626]" aria-hidden="true">*</span>
-                    </span>
-                  </label>
-                  <input
-                    ref={dateRef}
-                    id="tx-date"
-                    type="date"
-                    required
-                    value={dateInput}
-                    onChange={(e) => {
-                      setDateInput(e.target.value);
-                      if (errors.date) setErrors((prev) => ({ ...prev, date: undefined }));
-                    }}
-                    className={cn(
-                      'w-full h-10 bg-white border-2 border-[#1A1A1A] px-2.5 text-xs sm:text-sm font-bold text-[#1A1A1A] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#FFE66D]',
-                      errors.date && 'border-[#DC2626]'
-                    )}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="tx-time" className="text-xs font-bold text-[#1A1A1A] flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-stone-600 shrink-0" />
-                    <span>Jam</span>
-                  </label>
-                  <input
-                    id="tx-time"
-                    type="time"
-                    value={timeInput}
-                    onChange={(e) => setTimeInput(e.target.value)}
-                    className="w-full h-10 bg-white border-2 border-[#1A1A1A] px-2.5 text-xs sm:text-sm font-bold text-[#1A1A1A] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#FFE66D]"
-                  />
-                </div>
-              </div>
-              {errors.date && (
-                <p role="alert" className="text-[11px] font-bold text-[#DC2626] flex items-center gap-1">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  <span>{errors.date}</span>
-                </p>
-              )}
 
               {/* Compact Live Balance Preview */}
               <div

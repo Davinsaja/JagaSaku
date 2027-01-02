@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store';
+import { PortalModal } from '../components/PortalModal';
+import { PortalToast } from '../components/PortalToast';
 import { Bill, BillCycleType } from '../types';
 import { formatIDR, cn, formatNumberWithDots, parseNumberFromDots } from '../lib/utils';
 import {
@@ -938,79 +940,73 @@ export function Bills() {
       </div>
 
       {/* Delete Confirmation Popup Card (Tidak = Hijau, Iya = Merah) */}
-      {deleteTarget && deleteTarget.length > 0 && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-bill-title"
-        >
-          <div
-            onClick={() => !isDeleting && setDeleteTarget(null)}
-            className="animate-fade-in absolute inset-0 bg-black/50"
-          />
-          <div
-            className="animate-pop-in relative z-10 w-full max-w-sm bg-white border-2 border-[#1A1A1A] shadow-[5px_5px_0px_#1A1A1A] p-5 space-y-4"
-          >
-              <div className="flex items-start gap-3">
-                <div className="h-10 w-10 bg-[#FF6B6B] border-2 border-[#1A1A1A] flex items-center justify-center shrink-0">
-                  <Trash2 className="h-5 w-5 text-white" />
-                </div>
-                <div className="min-w-0">
-                  <h2 id="delete-bill-title" className="font-display font-bold text-base text-[#1A1A1A]">
-                    Hapus Tagihan?
-                  </h2>
-                  <p className="text-xs font-medium text-stone-600 mt-1 leading-relaxed">
-                    {deleteTarget.length === 1 ? (
-                      <>
-                        Apakah kamu yakin ingin menghapus tagihan{' '}
-                        <strong className="text-[#1A1A1A]">&ldquo;{deleteTarget[0].name}&rdquo;</strong> (
-                        <span className="tabular-nums font-bold">{formatIDR(deleteTarget[0].amount)}</span>)?
-                      </>
-                    ) : (
-                      <>
-                        Apakah kamu yakin ingin menghapus{' '}
-                        <strong className="text-[#1A1A1A]">{deleteTarget.length} tagihan</strong> yang dipilih? (
-                        {deleteTarget.map((b) => b.name).join(', ')})
-                      </>
-                    )}
-                  </p>
-                </div>
+      <PortalModal
+        isOpen={Boolean(deleteTarget && deleteTarget.length > 0)}
+        onClose={() => !isDeleting && setDeleteTarget(null)}
+        ariaLabelledBy="delete-bill-title"
+      >
+        {deleteTarget && deleteTarget.length > 0 && (
+          <div className="bg-white border-2 border-[#1A1A1A] shadow-[5px_5px_0px_#1A1A1A] p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 bg-[#FF6B6B] border-2 border-[#1A1A1A] flex items-center justify-center shrink-0">
+                <Trash2 className="h-5 w-5 text-white" />
               </div>
+              <div className="min-w-0">
+                <h2 id="delete-bill-title" className="font-display font-bold text-base text-[#1A1A1A]">
+                  Hapus Tagihan?
+                </h2>
+                <p className="text-xs font-medium text-stone-600 mt-1 leading-relaxed">
+                  {deleteTarget.length === 1 ? (
+                    <>
+                      Apakah kamu yakin ingin menghapus tagihan{' '}
+                      <strong className="text-[#1A1A1A]">&ldquo;{deleteTarget[0].name}&rdquo;</strong> (
+                      <span className="tabular-nums font-bold">{formatIDR(deleteTarget[0].amount)}</span>)?
+                    </>
+                  ) : (
+                    <>
+                      Apakah kamu yakin ingin menghapus{' '}
+                      <strong className="text-[#1A1A1A]">{deleteTarget.length} tagihan</strong> yang dipilih? (
+                      {deleteTarget.map((b) => b.name).join(', ')})
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(null)}
-                  disabled={isDeleting}
-                  className="min-h-[44px] bg-[#10B981] text-white border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-[#059669] active:translate-y-px transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  Tidak
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDelete}
-                  disabled={isDeleting}
-                  className="min-h-[44px] bg-[#FF6B6B] text-white border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-[#e55353] active:translate-y-px transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
-                  <span>{isDeleting ? 'Menghapus...' : 'Iya, Hapus'}</span>
-                </button>
-              </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={isDeleting}
+                className="min-h-[44px] bg-[#10B981] text-white border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-[#059669] active:translate-y-px transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Tidak
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="min-h-[44px] bg-[#FF6B6B] text-white border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-[#e55353] active:translate-y-px transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+                <span>{isDeleting ? 'Menghapus...' : 'Iya, Hapus'}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </PortalModal>
 
       {/* Non-delete Toast Feedback Notification (for add / paid toggle) */}
       {toast && (
-        <div
-          key={toast.id}
-          role="status"
-          className={cn(
-            'animate-pop-in fixed bottom-20 md:bottom-6 inset-x-3 sm:left-auto sm:right-6 sm:w-96 z-[65] border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold',
-            toast.tone === 'success' ? 'bg-[#10B981] text-white' : 'bg-[#1A1A1A] text-white'
-          )}
-        >
+        <PortalToast>
+          <div
+            key={toast.id}
+            role="status"
+            className={cn(
+              'w-full border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold',
+              toast.tone === 'success' ? 'bg-[#10B981] text-white' : 'bg-[#1A1A1A] text-white'
+            )}
+          >
             <span className="leading-snug min-w-0">{toast.message}</span>
             <button
               type="button"
@@ -1020,7 +1016,8 @@ export function Bills() {
             >
               <X className="h-4 w-4" />
             </button>
-        </div>
+          </div>
+        </PortalToast>
       )}
     </div>
   );

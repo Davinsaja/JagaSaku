@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store';
+import { PortalModal } from '../components/PortalModal';
 import { SavingsTarget } from '../types';
 import { formatIDR, formatNumberWithDots, parseNumberFromDots, cn } from '../lib/utils';
 import { formatPct, getEffectiveAllocations } from '../lib/allocationUtils';
@@ -672,51 +673,47 @@ export function Savings() {
       )}
 
       {/* Modal: Delete Confirmation (H5: Error Prevention) */}
-      {deleteConfirmTarget && (
-        <div
-          onClick={() => !isDeleting && setDeleteConfirmTarget(null)}
-          className="animate-fade-in fixed inset-0 bg-neutral-900/60 flex items-center justify-center p-4 z-[60]"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            className="animate-pop-in bg-white border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] p-5 max-w-sm w-full space-y-4"
-          >
-              <div className="flex items-start gap-3">
-                <div className="h-9 w-9 bg-[#FF6B6B] border-2 border-[#1A1A1A] flex items-center justify-center shrink-0">
-                  <AlertTriangle className="h-4 w-4 text-white" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-display font-bold text-sm text-[#1A1A1A]">Hapus target ini?</h3>
-                  <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                    Target <strong>"{deleteConfirmTarget.title}"</strong> akan dihapus permanen.
-                  </p>
-                </div>
+      <PortalModal
+        isOpen={Boolean(deleteConfirmTarget)}
+        onClose={() => !isDeleting && setDeleteConfirmTarget(null)}
+        ariaLabel="Konfirmasi Hapus Celengan"
+      >
+        {deleteConfirmTarget && (
+          <div className="bg-white border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] p-5 max-w-sm w-full space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 bg-[#FF6B6B] border-2 border-[#1A1A1A] flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-4 w-4 text-white" />
               </div>
+              <div className="min-w-0">
+                <h3 className="font-display font-bold text-sm text-[#1A1A1A]">Hapus target ini?</h3>
+                <p className="text-xs text-stone-600 mt-1 leading-relaxed">
+                  Target <strong>"{deleteConfirmTarget.title}"</strong> akan dihapus permanen.
+                </p>
+              </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDeleteConfirmTarget(null)}
-                  disabled={isDeleting}
-                  className={cn(btnBase, 'min-h-[44px] bg-[#10B981] text-white hover:bg-[#059669]')}
-                >
-                  <span>Tidak</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDeleteGoal}
-                  disabled={isDeleting}
-                  className={cn(btnBase, 'min-h-[44px] bg-[#FF6B6B] text-white hover:bg-[#ef4444] disabled:opacity-60')}
-                >
-                  {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
-                  <span>{isDeleting ? 'Menghapus...' : 'Iya, Hapus'}</span>
-                </button>
-              </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmTarget(null)}
+                disabled={isDeleting}
+                className={cn(btnBase, 'min-h-[44px] bg-[#10B981] text-white hover:bg-[#059669]')}
+              >
+                <span>Tidak</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteGoal}
+                disabled={isDeleting}
+                className={cn(btnBase, 'min-h-[44px] bg-[#FF6B6B] text-white hover:bg-[#ef4444] disabled:opacity-60')}
+              >
+                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+                <span>{isDeleting ? 'Menghapus...' : 'Iya, Hapus'}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </PortalModal>
     </div>
   );
 }

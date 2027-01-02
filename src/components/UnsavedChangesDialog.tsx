@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { PortalModal } from './PortalModal';
 
 interface UnsavedChangesDialogProps {
   open: boolean;
@@ -14,30 +15,14 @@ export function UnsavedChangesDialog({
   onLeave,
   message = 'Ada perubahan yang belum disimpan. Kalau pindah halaman sekarang, perubahan tersebut akan hilang.',
 }: UnsavedChangesDialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onStay();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onStay]);
-
-  if (!open) return null;
-
   return (
-    <div
-      onClick={onStay}
-      className="fixed inset-0 z-[70] bg-neutral-900/60 flex items-center justify-center p-4 animate-fade-in"
+    <PortalModal
+      isOpen={open}
+      onClose={onStay}
+      ariaLabelledBy="unsaved-changes-title"
     >
       <div
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="unsaved-changes-title"
-        className="bg-white border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] max-w-sm w-full p-4 sm:p-5 space-y-4 text-[#1A1A1A] animate-pop-in"
+        className="bg-white border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] max-w-sm w-full p-4 sm:p-5 space-y-4 text-[#1A1A1A]"
       >
         <div className="flex items-start gap-3">
           <div className="h-10 w-10 bg-[#FFE66D] border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] flex items-center justify-center shrink-0">
@@ -73,6 +58,8 @@ export function UnsavedChangesDialog({
           </button>
         </div>
       </div>
-    </div>
+    </PortalModal>
   );
 }
+
+export default UnsavedChangesDialog;

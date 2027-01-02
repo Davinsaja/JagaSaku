@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -25,7 +26,7 @@ import {
 import { useStore } from '../store';
 import { getBillDueInfo } from '../lib/billUtils';
 import { isIncomeTransaction, toSafeAmount } from '../lib/cycleUtils';
-import { cn, formatIDR } from '../lib/utils';
+import { cn, formatIDR, formatTxTime } from '../lib/utils';
 
 interface GlobalSearchContextValue {
   openSearch: () => void;
@@ -115,6 +116,15 @@ const MENU_SEARCH_ITEMS: MenuSearchItem[] = [
     keywords: 'catat keluar pengeluaran belanja makan jajan transaksi baru',
     icon: Minus,
     accentClass: 'bg-[#FF6B6B] text-white',
+  },
+  {
+    id: 'history',
+    title: 'Riwayat Lengkap Transaksi',
+    subtitle: 'Cari, filter, ubah, atau hapus catatan transaksi',
+    path: '/catat?tab=riwayat',
+    keywords: 'riwayat lengkap transaksi edit ubah hapus daftar catatan cari',
+    icon: Clock,
+    accentClass: 'bg-[#FFE66D] text-[#1A1A1A]',
   },
   {
     id: 'bills',
@@ -559,9 +569,9 @@ export function GlobalSearchModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -881,6 +891,7 @@ export function GlobalSearchModal({
                           return '';
                         }
                       })();
+                      const formattedTime = formatTxTime(tx.date);
 
                       return (
                         <button
@@ -911,7 +922,7 @@ export function GlobalSearchModal({
                               </p>
                               <p className="text-[11px] font-medium text-stone-500 leading-snug truncate">
                                 <span>{catLabel}</span>
-                                {tx.tag ? (
+                                {tx.tag && tx.tag.trim().toLowerCase() !== tx.description.trim().toLowerCase() ? (
                                   <>
                                     <span aria-hidden="true"> · </span>
                                     <span>{tx.tag}</span>
@@ -920,7 +931,10 @@ export function GlobalSearchModal({
                                 {formattedDate ? (
                                   <>
                                     <span aria-hidden="true"> · </span>
-                                    <span className="tabular-nums">{formattedDate}</span>
+                                    <span className="tabular-nums">
+                                      {formattedDate}
+                                      {formattedTime ? ` ${formattedTime}` : ''}
+                                    </span>
                                   </>
                                 ) : null}
                               </p>
@@ -1038,6 +1052,7 @@ export function GlobalSearchModal({
           <span>Enter ke hasil · Esc untuk tutup · Ctrl+K</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

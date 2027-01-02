@@ -6,6 +6,10 @@
 }
 
 @layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
   html {
     font-family: var(--font-sans);
     background-color: #fdfcf8;
@@ -14,13 +18,17 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: clip;
+    overflow-x: hidden;
+    width: 100%;
   }
 
   body {
     background-color: #fdfcf8;
     color: #1a1a1a;
-    overflow-x: clip;
+    overflow-x: hidden;
+    width: 100%;
+    margin: 0;
+    padding: 0;
   }
 }
 

@@ -1,12 +1,14 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useStore } from '../store';
+import { PortalModal } from '../components/PortalModal';
+import { PortalToast } from '../components/PortalToast';
 import {
   calculateCycleSummary,
   evaluateSurvivalStatus,
   isIncomeTransaction,
   toSafeAmount,
 } from '../lib/cycleUtils';
-import { formatIDR, cn } from '../lib/utils';
+import { formatIDR, formatTxDateShort, formatTxTime, cn } from '../lib/utils';
 import { getBillDueInfo } from '../lib/billUtils';
 import { formatPct, getEffectiveAllocations } from '../lib/allocationUtils';
 import {
@@ -105,6 +107,15 @@ export function Dashboard() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [deleteTargetTx, isDeletingTx]);
 
+  useEffect(() => {
+    if (!deleteTargetTx) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [deleteTargetTx]);
+
   const triggerToast = useCallback((next: Omit<ToastState, 'id'>) => {
     setToast({ ...next, id: Date.now() });
   }, []);
@@ -199,11 +210,11 @@ export function Dashboard() {
   }, [currentTxs, txFilter]);
 
   const visibleTxs = useMemo(() => {
-    const topSix = filteredTxs.slice(0, 6);
-    if (!highlightedTxId) return topSix;
-    if (topSix.some((t) => t.id === highlightedTxId)) return topSix;
+    const topRecent = filteredTxs.slice(0, 3);
+    if (!highlightedTxId) return topRecent;
+    if (topRecent.some((t) => t.id === highlightedTxId)) return topRecent;
     const found = transactions.find((t) => t.id === highlightedTxId);
-    return found ? [found, ...topSix] : topSix;
+    return found ? [found, ...topRecent] : topRecent;
   }, [filteredTxs, highlightedTxId, transactions]);
 
   const totalsByCategory = useMemo(
@@ -464,13 +475,14 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Floating Confirmation / Undo Toast (always visible regardless of scroll) */}
+      {/* Floating Confirmation / Undo Toast (always fixed viewport above mobile nav) */}
       {toast && (
-        <div
-          key={toast.id}
-          role="status"
-          className={cn(
-            'animate-pop-in fixed bottom-20 md:bottom-6 inset-x-3 sm:left-auto sm:right-6 sm:w-96 z-[65] border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] px-4 py-3 flex items-center justify-between gap-3',
+        <PortalToast>
+          <div
+            key={toast.id}
+            role="status"
+            className={cn(
+              'w-full border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold',
               toast.tone === 'success'
                 ? 'bg-[#10B981] text-white'
                 : toast.tone === 'error'
@@ -478,7 +490,7 @@ export function Dashboard() {
                   : 'bg-[#1A1A1A] text-white'
             )}
           >
-            <div className="flex items-center gap-2 text-xs font-bold min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               {toast.tone === 'error' ? (
                 <AlertTriangle className="h-4 w-4 shrink-0" />
               ) : (
@@ -491,7 +503,7 @@ export function Dashboard() {
                 <button
                   type="button"
                   onClick={handleUndoDelete}
-                  className={cn(btnBase, 'min-h-[36px] px-3 bg-[#FFE66D] text-[#1A1A1A] text-[11px] cursor-pointer')}
+                  className={cn(btnBase, 'min-h-[36px] px-3 bg-[#FFE66D] text-[#1A1A1A] text-[11px] cursor-pointer hover:bg-white')}
                 >
                   <RotateCcw className="h-3 w-3 shrink-0" />
                   <span>Urungkan</span>
@@ -506,7 +518,8 @@ export function Dashboard() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-        </div>
+          </div>
+        </PortalToast>
       )}
 
       {/* Main Grid */}
@@ -1243,6 +1256,19 @@ export function Dashboard() {
                 {visibleTxs.map((t) => {
                   const isIncome = isIncomeTransaction(t);
                   const isHighlighted = highlightedTxId === t.id;
+                  const timeStr = formatTxTime(t.date);
+                  const dateStr = formatTxDateShort(t.date);
+                  const posLabel =
+                    t.category === 'wajib'
+                      ? 'Pos Wajib'
+                      : t.category === 'fleksibel'
+                      ? 'Pos Fleksibel'
+                      : t.category === 'darurat'
+                      ? 'Pos Darurat'
+                      : 'Pemasukan';
+                  const tagDiffers =
+                    t.tag && t.tag.trim().toLowerCase() !== t.description.trim().toLowerCase();
+
                   return (
                     <div
                       key={t.id}
@@ -1264,7 +1290,7 @@ export function Dashboard() {
                         <div className="min-w-0">
                           <p className="font-bold text-xs text-[#1A1A1A] leading-snug break-words">{t.description}</p>
                           <p className="text-[10px] text-stone-500 uppercase font-semibold break-words">
-                            {isIncome ? t.tag || 'Pemasukan' : t.tag || t.category}
+                            {tagDiffers ? t.tag : posLabel}
                           </p>
                         </div>
                       </div>
@@ -1279,8 +1305,9 @@ export function Dashboard() {
                             {isIncome ? '+' : '-'}
                             {formatIDR(t.amount)}
                           </p>
-                          <p className="text-[10px] text-stone-500 font-semibold uppercase">
-                            {new Date(t.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                          <p className="text-[10px] text-stone-500 font-semibold">
+                            {dateStr}
+                            {timeStr ? ` · ${timeStr}` : ''}
                           </p>
                         </div>
                         <button
@@ -1296,6 +1323,18 @@ export function Dashboard() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {transactions.length > 0 && (
+              <div className="mt-3.5 pt-3 border-t border-stone-200 flex justify-end">
+                <Link
+                  to="/catat?tab=riwayat"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#1A1A1A] hover:text-stone-600 underline underline-offset-4 whitespace-nowrap"
+                >
+                  <span>Lihat semua ({transactions.length})</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                </Link>
               </div>
             )}
           </div>
@@ -1391,59 +1430,54 @@ export function Dashboard() {
       </div>
 
       {/* Delete Transaction Confirmation Modal */}
-      {deleteTargetTx && (
-        <div
-          onClick={() => !isDeletingTx && setDeleteTargetTx(null)}
-          className="animate-fade-in fixed inset-0 z-[60] bg-neutral-900/60 flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-tx-title"
-            className="animate-pop-in bg-white border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] max-w-sm w-full p-5 space-y-4"
-          >
-              <div className="flex items-start gap-3">
-                <div className="h-9 w-9 bg-[#FF6B6B] border-2 border-[#1A1A1A] flex items-center justify-center shrink-0">
-                  <Trash2 className="h-4 w-4 text-white" />
-                </div>
-                <div className="min-w-0">
-                  <h2 id="delete-tx-title" className="font-display font-bold text-sm text-[#1A1A1A]">
-                    Hapus transaksi ini?
-                  </h2>
-                  <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                    Catatan <strong>"{deleteTargetTx.description}"</strong> (
-                    <strong className="tabular-nums">
-                      {isIncomeTransaction(deleteTargetTx) ? '+' : '-'}
-                      {formatIDR(deleteTargetTx.amount)}
-                    </strong>
-                    ) akan dihapus dan saldo otomatis disesuaikan.
-                  </p>
-                </div>
+      <PortalModal
+        isOpen={Boolean(deleteTargetTx)}
+        onClose={() => !isDeletingTx && setDeleteTargetTx(null)}
+        ariaLabelledBy="delete-tx-title"
+      >
+        {deleteTargetTx && (
+          <div className="bg-white border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] max-w-sm w-full p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 bg-[#FF6B6B] border-2 border-[#1A1A1A] flex items-center justify-center shrink-0">
+                <Trash2 className="h-4 w-4 text-white" />
               </div>
+              <div className="min-w-0">
+                <h2 id="delete-tx-title" className="font-display font-bold text-sm text-[#1A1A1A]">
+                  Hapus transaksi ini?
+                </h2>
+                <p className="text-xs text-stone-600 mt-1 leading-relaxed">
+                  Catatan <strong>"{deleteTargetTx.description}"</strong> (
+                  <strong className="tabular-nums">
+                    {isIncomeTransaction(deleteTargetTx) ? '+' : '-'}
+                    {formatIDR(deleteTargetTx.amount)}
+                  </strong>
+                  ) akan dihapus dan saldo otomatis disesuaikan.
+                </p>
+              </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDeleteTargetTx(null)}
-                  disabled={isDeletingTx}
-                  className="min-h-[44px] px-3 bg-white text-[#1A1A1A] border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-stone-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDeleteTx}
-                  disabled={isDeletingTx}
-                  className="min-h-[44px] px-3 bg-[#FF6B6B] text-white border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-[#ef4444] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  {isDeletingTx && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
-                  <span>{isDeletingTx ? 'Menghapus...' : 'Ya, Hapus'}</span>
-                </button>
-              </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTargetTx(null)}
+                disabled={isDeletingTx}
+                className="min-h-[44px] px-3 bg-white text-[#1A1A1A] border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-stone-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteTx}
+                disabled={isDeletingTx}
+                className="min-h-[44px] px-3 bg-[#FF6B6B] text-white border-2 border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] text-xs font-bold hover:bg-[#ef4444] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {isDeletingTx && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+                <span>{isDeletingTx ? 'Menghapus...' : 'Ya, Hapus'}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </PortalModal>
 
     </div>
   );
